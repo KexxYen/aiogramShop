@@ -4,7 +4,7 @@ import asyncio
 import logging
 from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher
-from handlers.handlers import router
+from handlers.main_handlers import router
 
 
 async def main():

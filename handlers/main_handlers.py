@@ -1,0 +1,53 @@
+from aiogram import F, Router
+from aiogram.filters import CommandStart, Command
+from aiogram.types import Message, FSInputFile, CallbackQuery, InputMediaPhoto
+from aiogram.fsm.state import StatesGroup, State
+from aiogram.fsm.context import FSMContext
+import keyboards.keyboards as kb
+from config import *
+from filters.is_admin import IsAdmin
+router = Router()
+
+logoPath = "img/logo.png"
+tbank = "img/t-bank.jpg"
+
+
+# главное меню
+@router.message(CommandStart(), IsAdmin(admins))
+async def cmd_start(message:Message):
+    await message.answer_photo(photo= FSInputFile(logoPath), caption=f"Добро пожаловать в Fortbucks - лучший магазин Fortnite!", reply_markup= kb.main)
+
+@router.callback_query(F.data == "back")
+async def shop(callback: CallbackQuery):
+    await callback.answer()
+    await callback.message.edit_media(
+        InputMediaPhoto(media=FSInputFile(logoPath), caption="Добро пожаловать в Fortbucks - лучший магазин Fortnite!"),
+        reply_markup=kb.main
+    )
+
+#профиль
+@router.callback_query(F.data == "profile")
+async def shop(callback: CallbackQuery):
+    await callback.answer()
+    await callback.message.edit_media(
+        InputMediaPhoto(media=FSInputFile(logoPath), caption=f"Это ваш личный кабинет, {callback.from_user.first_name}!\nВаш ID: {callback.from_user.id}"),
+        reply_markup=kb.profile
+    )
+
+@router.callback_query(F.data == "contacts")
+async def shop(callback: CallbackQuery):
+    await callback.answer()
+    await callback.message.edit_media(
+        InputMediaPhoto(media=FSInputFile(logoPath), caption=f"Контакты"),
+        reply_markup=kb.contacts
+    )
+
+
+# список доступных игр
+@router.callback_query(F.data == "shop")
+async def shop(callback: CallbackQuery):
+    await callback.answer()
+    await callback.message.edit_media(
+        InputMediaPhoto(media=FSInputFile(logoPath), caption="Выберите игру"),
+        reply_markup=kb.shop
+    )

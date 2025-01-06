@@ -7,53 +7,15 @@ import keyboards.keyboards as kb
 
 router = Router()
 
-ADMINS = ["5322613751", "6520663968"]
 logoPath = "img/logo.png"
 tbank = "img/t-bank.jpg"
 
+ADMINS = ["5322613751", "6520663968"]
 
 class PurchaseFSM(StatesGroup):
     select_product = State()
     confirm_purchase = State()
     wait_for_receipt = State()
-
-# главное меню
-@router.message(CommandStart())
-async def cmd_start(message:Message):
-    await message.answer_photo(photo= FSInputFile(logoPath), caption=f"Добро пожаловать в Fortbucks - лучший магазин Fortnite!", reply_markup= kb.main)
-
-@router.callback_query(F.data == "back")
-async def shop(callback: CallbackQuery):
-    await callback.answer()
-    await callback.message.edit_media(
-        InputMediaPhoto(media=FSInputFile(logoPath), caption="Добро пожаловать в Fortbucks - лучший магазин Fortnite!"),
-        reply_markup=kb.main
-    )
-
-#профиль
-@router.callback_query(F.data == "profile")
-async def shop(callback: CallbackQuery):
-    await callback.answer()
-    await callback.message.edit_media(
-        InputMediaPhoto(media=FSInputFile(logoPath), caption=f"Это ваш личный кабинет, {callback.from_user.first_name}!\nВаш ID: {callback.from_user.id}"),
-        reply_markup=kb.profile
-    )
-
-@router.callback_query(F.data == "contacts")
-async def shop(callback: CallbackQuery):
-    await callback.answer()
-    await callback.message.edit_media(
-        InputMediaPhoto(media=FSInputFile(logoPath), caption=f"Контакты"),
-        reply_markup=kb.contacts
-    )
-# список доступных игр
-@router.callback_query(F.data == "shop")
-async def shop(callback: CallbackQuery):
-    await callback.answer()
-    await callback.message.edit_media(
-        InputMediaPhoto(media=FSInputFile(logoPath), caption="Выберите игру"),
-        reply_markup=kb.shop
-    )
 
 # донат фортнайт
 @router.callback_query(F.data == "fortnite")
