@@ -1,0 +1,63 @@
+from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.utils.keyboard import InlineKeyboardBuilder, ReplyKeyboardBuilder
+
+point = [
+        {'name': '1000 В-баксов', 'callback': '1000VBucks', 'price': 890},
+        {'name': '2800 В-баксов', 'callback': '2800VBucks', 'price': 1990},
+        {'name': '5000 В-баксов', 'callback': '5000VBucks', 'price': 2990},
+        {'name': '7800 В-баксов', 'callback': '7800VBucks', 'price': 3990},
+        {'name': '13500 В-баксов', 'callback': '13500VBucks', 'price': 7990},
+        {'name': '27000 В-баксов', 'callback': '27000VBucks', 'price': 14490}
+        ]
+bundles = [
+        {'name': 'Отряд Fortnite', 'callback': 'FortniteCrew','price': 859},
+        {'name': 'Боевой пропуск', 'callback': 'GhoulPunkPack','price': 679},
+        {'name': 'Кто смеётся последним', 'callback': 'TheLastLaughBundle','price': 2479},
+        {'name': 'Вечное странствие ', 'callback': 'InfiniteDriftPack','price': 1199},
+        {'name': 'Стражи Галактики', 'callback': 'GuardiansOfTheGalaxyPack','price': 1699},
+        {'name': 'Охота на вампиров', 'callback': 'LetsHuntVampiresQuestPack','price': 959},
+        {'name': 'Агенты-ренегаты', 'callback': 'AgencyRenegadesPack','price':1399},
+        {'name': 'Ледяные легенды', 'callback': 'FrozenLegendsPack','price': 899},
+        {'name': 'Гульпанк', 'callback': 'GhoulPunkPack','price': 1149},
+        {'name': 'Кошмарный рык', 'callback': 'GhoulPunkPack','price': 349},
+        ]
+
+main = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="Магазин", callback_data="shop"), InlineKeyboardButton(text="Профиль",callback_data="profile")],
+    [InlineKeyboardButton(text="Контакты", callback_data="contacts"), InlineKeyboardButton(text="Отзывы", url="https://t.me/fortbucks_reviews")], 
+])
+
+contacts = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="Телеграм канал", url="https://t.me/Fortbucks_shop"), InlineKeyboardButton(text="Администратор", url="https://t.me/rainyeve")],
+    [InlineKeyboardButton(text= "Назад", callback_data= "back")]
+])
+
+profile = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="Пополнить баланс", callback_data="balance")],
+    [InlineKeyboardButton(text= "Назад", callback_data= "back")]
+])
+
+shop = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="Fortnite", callback_data= "fortnite")],
+    [InlineKeyboardButton(text= "Назад", callback_data= "back")]
+])
+
+shopFortnite = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="В-баксы", callback_data= "v-bucks"), InlineKeyboardButton(text="Наборы", callback_data= "bundles")],
+    [InlineKeyboardButton(text= "Назад", callback_data= "back")]
+])
+
+product = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="Купить", callback_data= "buy")],
+    [InlineKeyboardButton(text= "Назад", callback_data= "back")]
+])
+buyDone = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="В главное меню", callback_data= "back")],
+
+])
+async def BulderKeyboards(list):
+    keyboard = InlineKeyboardBuilder()
+    for l in list:
+        keyboard.add(InlineKeyboardButton(text=f"{l['name']} | {l['price']}₽", callback_data=l['callback']))
+    keyboard.add(InlineKeyboardButton(text="Назад", callback_data="back"))
+    return keyboard.adjust(2).as_markup()
