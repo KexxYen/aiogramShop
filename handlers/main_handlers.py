@@ -6,27 +6,29 @@ from aiogram.fsm.context import FSMContext
 import keyboards.keyboards as kb
 from config import *
 from filters.is_admin import IsAdmin
-router = Router()
+import db_handler.requests as rq
+MainRouter = Router()
 
 logoPath = "img/logo.png"
 tbank = "img/t-bank.jpg"
 
 
 # главное меню
-@router.message(CommandStart(), IsAdmin(admins1))
+@MainRouter.message(CommandStart())
 async def cmd_start(message:Message):
+    await rq.add_user(message.from_user.id, message.from_user.username)
     await message.answer_photo(photo= FSInputFile(logoPath), caption=f"Добро пожаловать в Fortbucks - лучший магазин Fortnite!", reply_markup= kb.main)
 
-@router.callback_query(F.data == "back")
+@MainRouter.callback_query(F.data == "back")
 async def shop(callback: CallbackQuery):
+    await rq.add_user(callback.from_user.id, callback.from_user.username)
     await callback.answer()
     await callback.message.edit_media(
         InputMediaPhoto(media=FSInputFile(logoPath), caption="Добро пожаловать в Fortbucks - лучший магазин Fortnite!"),
         reply_markup=kb.main
     )
-
 #профиль
-@router.callback_query(F.data == "profile")
+@MainRouter.callback_query(F.data == "profile")
 async def shop(callback: CallbackQuery):
     await callback.answer()
     await callback.message.edit_media(
@@ -34,7 +36,7 @@ async def shop(callback: CallbackQuery):
         reply_markup=kb.profile
     )
 
-@router.callback_query(F.data == "contacts")
+@MainRouter.callback_query(F.data == "contacts")
 async def shop(callback: CallbackQuery):
     await callback.answer()
     await callback.message.edit_media(
@@ -44,7 +46,7 @@ async def shop(callback: CallbackQuery):
 
 
 # список доступных игр
-@router.callback_query(F.data == "shop")
+@MainRouter.callback_query(F.data == "shop")
 async def shop(callback: CallbackQuery):
     await callback.answer()
     await callback.message.edit_media(

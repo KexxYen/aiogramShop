@@ -27,6 +27,9 @@ main = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="Магазин", callback_data="shop"), InlineKeyboardButton(text="Профиль",callback_data="profile")],
     [InlineKeyboardButton(text="Контакты", callback_data="contacts"), InlineKeyboardButton(text="Отзывы", url="https://t.me/fortbucks_reviews")], 
 ])
+adm = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="Изменение товаров", callback_data="editproduct"), InlineKeyboardButton(text="Профиль",callback_data="profile")],
+])
 
 contacts = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="Телеграм канал", url="https://t.me/Fortbucks_shop"), InlineKeyboardButton(text="Администратор", url="https://t.me/rainyeve")],

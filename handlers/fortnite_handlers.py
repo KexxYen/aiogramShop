@@ -5,7 +5,8 @@ from aiogram.fsm.state import StatesGroup, State
 from aiogram.fsm.context import FSMContext
 import keyboards.keyboards as kb
 from config import *
-router = Router()
+
+FortRouter = Router()
 
 logoPath = "img/logo.png"
 tbank = "img/t-bank.jpg"
@@ -18,7 +19,7 @@ class PurchaseFSM(StatesGroup):
     wait_for_receipt = State()
 
 # донат фортнайт
-@router.callback_query(F.data == "fortnite")
+@FortRouter.callback_query(F.data == "fortnite")
 async def fortnite(callback: CallbackQuery):
     await callback.answer()
     await callback.message.edit_media(
@@ -26,7 +27,7 @@ async def fortnite(callback: CallbackQuery):
         reply_markup=kb.shopFortnite
     )
 # донат вбакс
-@router.callback_query(F.data == "v-bucks")
+@FortRouter.callback_query(F.data == "v-bucks")
 async def vbucks(callback: CallbackQuery):
     await callback.answer()
     await callback.message.edit_media(
@@ -34,7 +35,7 @@ async def vbucks(callback: CallbackQuery):
         reply_markup= await kb.BulderKeyboards(kb.point)
     )
 #донат наборы
-@router.callback_query(F.data == "bundles")
+@FortRouter.callback_query(F.data == "bundles")
 async def vbucks(callback: CallbackQuery):
     await callback.answer()
     await callback.message.edit_media(
@@ -42,7 +43,7 @@ async def vbucks(callback: CallbackQuery):
         reply_markup= await kb.BulderKeyboards(kb.bundles)
     )
 
-@router.callback_query(F.data.in_([item['callback'] for item in kb.point]))
+@FortRouter.callback_query(F.data.in_([item['callback'] for item in kb.point]))
 async def handle_vbucks(callback: CallbackQuery, state: FSMContext):
     selected_item = next((item for item in kb.point if item['callback'] == callback.data), None)
     if selected_item:
@@ -50,7 +51,7 @@ async def handle_vbucks(callback: CallbackQuery, state: FSMContext):
         
         await callback.message.edit_media(
             InputMediaPhoto(
-                media=FSInputFile(f"img/vbucks_img/{selected_item['callback']}"),
+                media=FSInputFile(f"img/vbucks_img/{selected_item['callback']}.png"),
                 caption=(
                     f"<b>Товар:</b> {selected_item['name']} \n"
                     f"<b>Стоимость:</b> {selected_item.get('price', 'Цена не указана')} рублей\n\n"
@@ -62,11 +63,10 @@ async def handle_vbucks(callback: CallbackQuery, state: FSMContext):
             reply_markup=kb.product
         )
 
-@router.callback_query(F.data.in_([item['callback'] for item in kb.bundles]))
+@FortRouter.callback_query(F.data.in_([item['callback'] for item in kb.bundles]))
 async def handle_bundles(callback: CallbackQuery, state: FSMContext):
     selected_item = next((item for item in kb.bundles if item['callback'] == callback.data), None)
     if selected_item:
-        # Сохраняем выбранный набор в состояние FSM
         await state.update_data(product_name=selected_item['name'], product_price=selected_item.get('price', 'Цена не указана'))
         
         await callback.message.edit_media(
@@ -84,7 +84,7 @@ async def handle_bundles(callback: CallbackQuery, state: FSMContext):
         )
 
 
-@router.callback_query(F.data == "buy")
+@FortRouter.callback_query(F.data == "buy")
 async def vbucks(callback: CallbackQuery, state: FSMContext):
     data = await state.get_data()
     product_name = data.get('product_name', 'Неизвестный товар')
@@ -109,7 +109,7 @@ async def vbucks(callback: CallbackQuery, state: FSMContext):
 
 
 
-@router.message(PurchaseFSM.wait_for_receipt)
+@FortRouter.message(PurchaseFSM.wait_for_receipt)
 async def receive_receipt(message: Message, state: FSMContext):
     if not message.document:
         await message.answer("Пожалуйста, отправьте чек в формате PDF.")

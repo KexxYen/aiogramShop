@@ -4,18 +4,24 @@ import asyncio
 import logging
 from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher
-from handlers.main_handlers import router
 
+from handlers.main_handlers import MainRouter
+from handlers.fortnite_handlers import FortRouter
+from handlers.adminPanel_handlers import AdminPanelRouter
+
+from db_handler.models import create_tables
 
 async def main():
+    await create_tables()
     load_dotenv()
-
     token = os.getenv('TOKEN')
 
     bot = Bot(token=token)
     dp = Dispatcher()
 
-    dp.include_router(router)
+    dp.include_router(MainRouter)
+    dp.include_router(FortRouter)
+    dp.include_router(AdminPanelRouter)
 
     await dp.start_polling(bot)
 
