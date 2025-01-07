@@ -4,7 +4,7 @@ from aiogram.types import Message, FSInputFile, CallbackQuery, InputMediaPhoto
 from aiogram.fsm.state import StatesGroup, State
 from aiogram.fsm.context import FSMContext
 import keyboards.keyboards as kb
-
+from config import *
 router = Router()
 
 logoPath = "img/logo.png"
@@ -30,7 +30,7 @@ async def fortnite(callback: CallbackQuery):
 async def vbucks(callback: CallbackQuery):
     await callback.answer()
     await callback.message.edit_media(
-        InputMediaPhoto(media=FSInputFile(logoPath), caption="Выберите тип товара"),
+        InputMediaPhoto(media=FSInputFile("img/vbucks_img/VbucksList.png"), caption="Выберите тип товара"),
         reply_markup= await kb.BulderKeyboards(kb.point)
     )
 #донат наборы
@@ -50,7 +50,7 @@ async def handle_vbucks(callback: CallbackQuery, state: FSMContext):
         
         await callback.message.edit_media(
             InputMediaPhoto(
-                media=FSInputFile(logoPath),
+                media=FSInputFile(f"img/vbucks_img/{selected_item['callback']}"),
                 caption=(
                     f"<b>Товар:</b> {selected_item['name']} \n"
                     f"<b>Стоимость:</b> {selected_item.get('price', 'Цена не указана')} рублей\n\n"

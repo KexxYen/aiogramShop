@@ -13,7 +13,7 @@ tbank = "img/t-bank.jpg"
 
 
 # главное меню
-@router.message(CommandStart(), IsAdmin(admins))
+@router.message(CommandStart(), IsAdmin(admins1))
 async def cmd_start(message:Message):
     await message.answer_photo(photo= FSInputFile(logoPath), caption=f"Добро пожаловать в Fortbucks - лучший магазин Fortnite!", reply_markup= kb.main)
 

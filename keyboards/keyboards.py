@@ -3,6 +3,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder, ReplyKeyboardBuilder
 
 point = [
         {'name': '1000 В-баксов', 'callback': '1000VBucks', 'price': 890},
+        {'name': '2000 В-баксов', 'callback': '2000VBucks', 'price': 1590},
         {'name': '2800 В-баксов', 'callback': '2800VBucks', 'price': 1990},
         {'name': '5000 В-баксов', 'callback': '5000VBucks', 'price': 2990},
         {'name': '7800 В-баксов', 'callback': '7800VBucks', 'price': 3990},
