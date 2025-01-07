@@ -23,7 +23,7 @@ class PurchaseFSM(StatesGroup):
 async def fortnite(callback: CallbackQuery):
     await callback.answer()
     await callback.message.edit_media(
-        InputMediaPhoto(media=FSInputFile(logoPath), caption="Выберите категорию товара"),
+        InputMediaPhoto(media=FSInputFile("img/products.png"), caption="Выберите категорию товара"),
         reply_markup=kb.shopFortnite
     )
 # донат вбакс
@@ -32,15 +32,15 @@ async def vbucks(callback: CallbackQuery):
     await callback.answer()
     await callback.message.edit_media(
         InputMediaPhoto(media=FSInputFile("img/vbucks_img/VbucksList.png"), caption="Выберите тип товара"),
-        reply_markup= await kb.BulderKeyboards(kb.point)
+        reply_markup= await kb.BulderKeyboards(kb.point, "fortnite", 2)
     )
 #донат наборы
 @FortRouter.callback_query(F.data == "bundles")
 async def vbucks(callback: CallbackQuery):
     await callback.answer()
     await callback.message.edit_media(
-        InputMediaPhoto(media=FSInputFile(logoPath), caption="Выберите тип товара"),
-        reply_markup= await kb.BulderKeyboards(kb.bundles)
+        InputMediaPhoto(media=FSInputFile("img/bundles/BundlesList.png"), caption="Выберите тип товара"),
+        reply_markup= await kb.BulderKeyboards(kb.bundles, "fortnite", 1)
     )
 
 @FortRouter.callback_query(F.data.in_([item['callback'] for item in kb.point]))
@@ -60,7 +60,7 @@ async def handle_vbucks(callback: CallbackQuery, state: FSMContext):
                 ),
                 parse_mode="HTML"
             ),
-            reply_markup=kb.product
+            reply_markup=kb.productVbucks
         )
 
 @FortRouter.callback_query(F.data.in_([item['callback'] for item in kb.bundles]))
@@ -80,7 +80,7 @@ async def handle_bundles(callback: CallbackQuery, state: FSMContext):
                 ),
                 parse_mode="HTML"
             ),
-            reply_markup=kb.product
+            reply_markup=kb.productBundles
         )
 
 
@@ -103,7 +103,7 @@ async def vbucks(callback: CallbackQuery, state: FSMContext):
                 f"❗️После оплаты отправьте чек сюда❗️"
             ),
             parse_mode="HTML"
-        ),
+        ),reply_markup=kb.buyDone
     )
     await state.set_state(PurchaseFSM.wait_for_receipt)
 

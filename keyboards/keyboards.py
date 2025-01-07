@@ -3,7 +3,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder, ReplyKeyboardBuilder
 
 point = [
         {'name': '1000 В-баксов', 'callback': '1000VBucks', 'price': 890},
-        {'name': '2000 В-баксов', 'callback': '2000VBucks', 'price': 1590},
+        {'name': '🔥2000 В-баксов🔥', 'callback': '2000VBucks', 'price': 1590},
         {'name': '2800 В-баксов', 'callback': '2800VBucks', 'price': 1990},
         {'name': '5000 В-баксов', 'callback': '5000VBucks', 'price': 2990},
         {'name': '7800 В-баксов', 'callback': '7800VBucks', 'price': 3990},
@@ -25,14 +25,17 @@ bundles = [
 
 main = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="Магазин", callback_data="shop"), InlineKeyboardButton(text="Профиль",callback_data="profile")],
-    [InlineKeyboardButton(text="Контакты", callback_data="contacts"), InlineKeyboardButton(text="Отзывы", url="https://t.me/fortbucks_reviews")], 
+    [InlineKeyboardButton(text="Поддержка", callback_data="contacts"), InlineKeyboardButton(text="Отзывы", url="https://t.me/fortbucks_reviews")],
+    [InlineKeyboardButton(text="Гарантии", url="https://telegra.ph/Garantii-01-06-5")],  
 ])
 adm = InlineKeyboardMarkup(inline_keyboard=[
-    [InlineKeyboardButton(text="Изменение товаров", callback_data="editproduct"), InlineKeyboardButton(text="Профиль",callback_data="profile")],
+    [InlineKeyboardButton(text="Изменение товаров⚙️", callback_data="editproduct"), InlineKeyboardButton(text="Статистика", callback_data="statistic"), ],
+    [InlineKeyboardButton(text="назад",callback_data="back")],
 ])
 
 contacts = InlineKeyboardMarkup(inline_keyboard=[
-    [InlineKeyboardButton(text="Телеграм канал", url="https://t.me/Fortbucks_shop"), InlineKeyboardButton(text="Администратор", url="https://t.me/rainyeve")],
+    [InlineKeyboardButton(text="Телеграм канал", url="https://t.me/Fortbucks_shop")],
+    [InlineKeyboardButton(text="Администратор №1", url="https://t.me/rainyeve"), InlineKeyboardButton(text="Администратор №2", url="https://t.me/Anonzzzz")],
     [InlineKeyboardButton(text= "Назад", callback_data= "back")]
 ])
 
@@ -51,17 +54,25 @@ shopFortnite = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text= "Назад", callback_data= "back")]
 ])
 
-product = InlineKeyboardMarkup(inline_keyboard=[
+productVbucks = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="Купить", callback_data= "buy")],
-    [InlineKeyboardButton(text= "Назад", callback_data= "back")]
+    [InlineKeyboardButton(text= "Назад", callback_data= "v-bucks")]
 ])
+productBundles = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="Купить", callback_data= "buy")],
+    [InlineKeyboardButton(text= "Назад", callback_data= "bundles")]
+])
+
 buyDone = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="В главное меню", callback_data= "back")],
 
 ])
-async def BulderKeyboards(list):
+async def BulderKeyboards(list, callback, adjust):
     keyboard = InlineKeyboardBuilder()
     for l in list:
-        keyboard.add(InlineKeyboardButton(text=f"{l['name']} | {l['price']}₽", callback_data=l['callback']))
-    keyboard.add(InlineKeyboardButton(text="Назад", callback_data="back"))
-    return keyboard.adjust(2).as_markup()
+        if l['name'] == "Отряд Fortnite" or l['name'] == "Боевой пропуск":
+            keyboard.add(InlineKeyboardButton(text=f"{l['name']} | {l['price']}₽", callback_data=l['callback']))
+        else:
+            keyboard.add(InlineKeyboardButton(text=f"{l['name']}", callback_data=l['callback']))
+    keyboard.add(InlineKeyboardButton(text="Назад", callback_data=callback))
+    return keyboard.adjust(adjust).as_markup()
