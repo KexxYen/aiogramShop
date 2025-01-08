@@ -11,7 +11,7 @@ import db_handler.requests as rq
 AdminPanelRouter = Router()
 adm = "img/adminLogo.png"
 
-@AdminPanelRouter.message(F.text == "adm", IsAdmin())
+@AdminPanelRouter.message(Command("admin"), IsAdmin())
 async def show_admin_panel(message: Message):
     await message.answer_photo(photo=FSInputFile(adm), caption="Админ панель", reply_markup=kb.adm)
 
