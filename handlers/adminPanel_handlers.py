@@ -9,12 +9,14 @@ from filters.is_admin import IsAdmin
 import db_handler.requests as rq
 
 
+
 AdminPanelRouter = Router()
 adm = "img/adminLogo.png"
 
 @AdminPanelRouter.message(Command("admin"), IsAdmin())
 async def show_admin_panel(message: Message):
     await message.answer_photo(photo=FSInputFile(adm), caption="Админ панель", reply_markup=kb.adm)
+
 
 @AdminPanelRouter.callback_query(F.data == "statistic", IsAdmin())
 async def show_statistics(callback: CallbackQuery):
@@ -28,4 +30,5 @@ async def show_statistics(callback: CallbackQuery):
             # f"Пользователи:<code>\n{formatted_users}</code>"
         ),parse_mode="HTML"),
         reply_markup=kb.adm,
+        
     )
