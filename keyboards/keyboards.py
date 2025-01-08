@@ -17,7 +17,7 @@ bundles = [
         {'name': 'Вечное странствие ', 'callback': 'InfiniteDriftPack','price': 1199},
         {'name': 'Стражи Галактики', 'callback': 'GuardiansOfTheGalaxyPack','price': 1699},
         {'name': 'Охота на вампиров', 'callback': 'LetsHuntVampiresQuestPack','price': 959},
-        {'name': 'Агенты-ренегаты', 'callback': 'AgencyRenegadesPack','price':1399},
+        {'name': 'Зловещий курьер', 'callback': 'UntaskdCourierPack','price': 1249},
         {'name': 'Ледяные легенды', 'callback': 'FrozenLegendsPack','price': 899},
         {'name': 'Гульпанк', 'callback': 'GhoulPunkPack','price': 1149},
         {'name': 'Кошмарный рык', 'callback': 'GhoulPunkPack','price': 349},
