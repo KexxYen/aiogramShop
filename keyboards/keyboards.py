@@ -67,6 +67,8 @@ buyDone = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="В главное меню", callback_data= "back")],
 
 ])
+
+
 async def BulderKeyboards(list, callback, adjust):
     keyboard = InlineKeyboardBuilder()
     for l in list:

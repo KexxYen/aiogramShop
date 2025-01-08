@@ -8,6 +8,7 @@ from config import *
 from filters.is_admin import IsAdmin
 import db_handler.requests as rq
 
+
 AdminPanelRouter = Router()
 adm = "img/adminLogo.png"
 

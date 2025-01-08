@@ -12,7 +12,6 @@ MainRouter = Router()
 logoPath = "img/logo.png"
 tbank = "img/t-bank.jpg"
 
-
 # главное меню
 @MainRouter.message(CommandStart())
 async def cmd_start(message:Message):
@@ -28,6 +27,7 @@ async def shop(callback: CallbackQuery, state: FSMContext):
         InputMediaPhoto(media=FSInputFile(logoPath), caption="Добро пожаловать в Fortbucks - лучший магазин Fortnite!"),
         reply_markup=kb.main
     )
+
 #профиль
 @MainRouter.callback_query(F.data == "profile")
 async def shop(callback: CallbackQuery):
