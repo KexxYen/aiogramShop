@@ -1,6 +1,8 @@
-from sqlalchemy import BigInteger, Text, Numeric, TIMESTAMP, func
+from sqlalchemy import BigInteger, Text, Numeric, TIMESTAMP, func, String
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.ext.asyncio import AsyncAttrs, async_sessionmaker, create_async_engine
+from sqlalchemy import Float
+from sqlalchemy import Numeric
 import os
 
 from dotenv import load_dotenv
@@ -13,24 +15,35 @@ async_session = async_sessionmaker(engine)
 class Base(AsyncAttrs, DeclarativeBase):
     pass
 
-# Модель User
+
 class User(Base):
     __tablename__ = "users"
     
     id: Mapped[int] = mapped_column(primary_key=True)
-    created_at: Mapped[str] = mapped_column(TIMESTAMP, server_default=func.now(), nullable=False)
     tg_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     tg_username: Mapped[str] = mapped_column(Text, nullable=True)
     created_at: Mapped[str] = mapped_column(TIMESTAMP, server_default=func.now(), nullable=False)
+    balance: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0.00)
+
 
 class Admin(Base):
     __tablename__ = "admin"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     tg_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    role: Mapped[str] = mapped_column(BigInteger, nullable=False)
+    role: Mapped[str] = mapped_column(String, nullable=False)
 
-# Модель Product
+class Payment(Base):
+    __tablename__ = "payment"
+    
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tg_id: Mapped[int] = mapped_column(BigInteger, nullable=False)  
+    amount: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)  
+    status: Mapped[str] = mapped_column(String, nullable=False)  
+    created_at: Mapped[str] = mapped_column(TIMESTAMP, server_default=func.now(), nullable=False) 
+    updated_at: Mapped[str] = mapped_column(TIMESTAMP, server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
 class Product(Base):
     __tablename__ = "products"
     
@@ -43,7 +56,10 @@ class Product(Base):
     created_at: Mapped[str] = mapped_column(TIMESTAMP, server_default=func.now(), nullable=False)
 
 
-# Пример создания таблиц в БД
+# class Purchase(Base):
+#     pass
+
+
 async def create_tables():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)

@@ -3,14 +3,11 @@ from aiogram.filters import CommandStart, Command
 from aiogram.types import Message, FSInputFile, CallbackQuery, InputMediaPhoto
 from aiogram.fsm.state import StatesGroup, State
 from aiogram.fsm.context import FSMContext
-import keyboards.keyboards as kb
+import keyboards.inline_keyboards as kb
 from config import *
-from filters.is_admin import IsAdmin
 import db_handler.requests as rq
-MainRouter = Router()
 
-logoPath = "img/logo.png"
-tbank = "img/t-bank.jpg"
+MainRouter = Router()
 
 # главное меню
 @MainRouter.message(CommandStart())
@@ -28,20 +25,12 @@ async def shop(callback: CallbackQuery, state: FSMContext):
         reply_markup=kb.main
     )
 
-#профиль
-@MainRouter.callback_query(F.data == "profile")
-async def shop(callback: CallbackQuery):
-    await callback.answer()
-    await callback.message.edit_media(
-        InputMediaPhoto(media=FSInputFile(logoPath), caption=f"Это ваш личный кабинет, {callback.from_user.first_name}!\nВаш ID: {callback.from_user.id}"),
-        reply_markup=kb.profile
-    )
-
+# Контакты
 @MainRouter.callback_query(F.data == "contacts")
-async def shop(callback: CallbackQuery):
+async def contacts (callback: CallbackQuery):
     await callback.answer()
     await callback.message.edit_media(
-        InputMediaPhoto(media=FSInputFile(logoPath), caption=f"Контакты"),
+        InputMediaPhoto(media=FSInputFile(support), caption=f"Контакты"),
         reply_markup=kb.contacts
     )
 

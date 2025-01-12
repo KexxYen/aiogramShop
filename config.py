@@ -1,1 +1,6 @@
-admins1 = ["5322613751", "6520663968", "1254576232"]
+logoPath = "img/logo.png"
+tbank = "img/t-bank.jpg"
+adm = "img/adminLogo.png"
+profile = "img/profile.png"
+balance = "img/balance.png"
+support = "img/support.png"

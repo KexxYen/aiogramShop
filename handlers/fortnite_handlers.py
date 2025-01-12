@@ -3,7 +3,8 @@ from aiogram.filters import CommandStart, Command
 from aiogram.types import Message, FSInputFile, CallbackQuery, InputMediaPhoto
 from aiogram.fsm.state import StatesGroup, State
 from aiogram.fsm.context import FSMContext
-import keyboards.keyboards as kb
+import keyboards.inline_keyboards as kb
+import db_handler.requests as rq
 from config import *
 
 FortRouter = Router()
@@ -11,7 +12,6 @@ FortRouter = Router()
 logoPath = "img/logo.png"
 tbank = "img/t-bank.jpg"
 
-ADMINS = ["5322613751", "6520663968"]
 
 class PurchaseFSM(StatesGroup):
     select_product = State()
@@ -47,14 +47,17 @@ async def vbucks(callback: CallbackQuery):
 async def handle_vbucks(callback: CallbackQuery, state: FSMContext):
     selected_item = next((item for item in kb.point if item['callback'] == callback.data), None)
     if selected_item:
-        await state.update_data(product_name=selected_item['name'], product_price=selected_item.get('price', 'Цена не указана'))
+        image_url =f"img/vbucks_img/{selected_item['callback']}.png"
+        await state.update_data(product_name=selected_item['name'],
+                                product_price=selected_item.get('price', 'Цена не указана'),
+                                image=image_url)
         
         await callback.message.edit_media(
             InputMediaPhoto(
-                media=FSInputFile(f"img/vbucks_img/{selected_item['callback']}.png"),
+                media=FSInputFile(image_url),
                 caption=(
-                    f"<b>Товар:</b> {selected_item['name']} \n"
-                    f"<b>Стоимость:</b> {selected_item.get('price', 'Цена не указана')} рублей\n\n"
+                    f"<b>💎 Товар:</b> {selected_item['name']} \n"
+                    f"<b>💰 Стоимость:</b> {selected_item.get('price', 'Цена не указана')} рублей\n\n"
                     f"❗️ Перед совершением покупки, пожалуйста, ознакомьтесь с "
                     f"<b><a href='https://telegra.ph/Instrukciya-po-pokupke-01-05'>инструкцией</a></b>"
                 ),
@@ -66,15 +69,25 @@ async def handle_vbucks(callback: CallbackQuery, state: FSMContext):
 @FortRouter.callback_query(F.data.in_([item['callback'] for item in kb.bundles]))
 async def handle_bundles(callback: CallbackQuery, state: FSMContext):
     selected_item = next((item for item in kb.bundles if item['callback'] == callback.data), None)
+    
     if selected_item:
-        await state.update_data(product_name=selected_item['name'], product_price=selected_item.get('price', 'Цена не указана'))
-        
+        image_url =f"img/bundles/{selected_item['callback']}.png"
+        await state.update_data(
+            product_name=selected_item['name'],
+            product_price=selected_item.get('price', 'Цена не указана'),
+            image=image_url
+        )
+
+        description = selected_item.get('description')
+        description_text = f"<b>📃 Описание:</b>\n{description}\n\n" if description else ""
+
         await callback.message.edit_media(
             InputMediaPhoto(
-                media=FSInputFile(logoPath),
+                media=FSInputFile(image_url),
                 caption=(
-                    f"<b>Товар:</b> {selected_item['name']} \n"
-                    f"<b>Стоимость:</b> {selected_item.get('price', 'Цена не указана')} рублей\n\n"
+                    f"<b>💎 Товар:</b> {selected_item['name']} \n"
+                    f"<b>💰 Стоимость:</b> {selected_item.get('price', 'Цена не указана')} рублей\n\n"
+                    f"{description_text}"
                     f"❗️ Перед совершением покупки, пожалуйста, ознакомьтесь с "
                     f"<b><a href='https://telegra.ph/Instrukciya-po-pokupke-01-05'>инструкцией</a></b>"
                 ),
@@ -83,65 +96,70 @@ async def handle_bundles(callback: CallbackQuery, state: FSMContext):
             reply_markup=kb.productBundles
         )
 
-
 @FortRouter.callback_query(F.data == "buy")
 async def vbucks(callback: CallbackQuery, state: FSMContext):
     data = await state.get_data()
     product_name = data.get('product_name', 'Неизвестный товар')
     product_price = data.get('product_price', 'Неизвестная цена')
+    image_url = data.get('image', None)
 
     await callback.answer()
     await callback.message.edit_media(
         InputMediaPhoto(
-            media=FSInputFile(tbank),
+            media=FSInputFile(image_url),
             caption=(
-                f"<b>💳 Оплата заказа на Т-БАНК</b>\n"
-                f"<b>Товар:</b> {product_name} \n"
-                f"<b>Стоимость:</b> {product_price},00₽ \n"
-                f"Номер карты: 2200 7004 3442 2043 \n\n"
-                f"В КОММЕНТАРИИ К ПЕРЕВОДУ НИЧЕГО НЕ УКАЗЫВАЙТЕ\n\n"
-                f"❗️После оплаты отправьте чек сюда❗️"
+                f"<b>💎 Товар:</b> {product_name} \n"
+                f"<b>💰 Стоимость:</b> {product_price},00₽ \n\n"
+                f"<b>⚠️ Подтвердите покупку</b>"
             ),
             parse_mode="HTML"
-        ),reply_markup=kb.buyDone
+        ),reply_markup=kb.buyProduct
     )
-    await state.set_state(PurchaseFSM.wait_for_receipt)
 
 
 
-@FortRouter.message(PurchaseFSM.wait_for_receipt)
-async def receive_receipt(message: Message, state: FSMContext):
-    if not message.document:
-        await message.answer("Пожалуйста, отправьте чек в формате PDF.")
-        return
 
+@FortRouter.callback_query(F.data == "pay")
+async def receive_receipt(callback: CallbackQuery, state: FSMContext):
     data = await state.get_data()
-    product_name = data.get('product_name', 'Неизвестный товар')
+    price = int(data.get('product_price', 0))  # Приведение к числу, если None
+    user_id = callback.from_user.id
+    balance = await rq.get_balance(user_id)
+    
+    if balance is None:
+        await callback.message.answer("Ошибка: Баланс пользователя не найден.")
+        return
+    
+    if int(balance) >= price:
+        await rq.min_balance(user_id, price)
+        product_name = data.get('product_name', 'Неизвестный товар')
 
-    user_contact = (
-        f"<b>Покупатель:</b>\n"
-        f"Имя: {message.from_user.first_name or 'Не указано'}\n"
-        f"Username: @{message.from_user.username or 'Не указан'}\n"
-        f"ID: {message.from_user.id}"
-    )
-
-    await message.answer(text=(
-        f"Спасибо! Ваш заказ в обработке.✅ Мы свяжемся с вами в ближайшее время.\n\n"
-        f"<b>❗️ВНИМАНИЕ: С вами свяжется один из администраторов\n </b>"
-        f"<b>(@Anonzzzz, @rainyeve). Других администраторов у нас нет❗️</b>"
-        ),
-          parse_mode= "HTML",reply_markup= kb.buyDone)
-
-    for admin in ADMINS:
-        await message.bot.send_message(
-            chat_id=admin,
-            text=(
-                f"📄 Новый заказ\n\n"
-                f"<b>Товар:</b> {product_name}\n\n"
-                f"{user_contact}\n\n"
-                f"<b>Чек:</b> отправлен ниже."
-            ),
-            parse_mode="HTML"
+        user_contact = (
+            f"<b>Покупатель:</b>\n"
+            f"Имя: {callback.from_user.first_name or 'Не указано'}\n"
+            f"Username: @{callback.from_user.username or 'Не указан'}\n"
+            f"ID: {callback.from_user.id}"
         )
-        await message.bot.send_document(chat_id=admin, document=message.document.file_id)
+
+        await callback.message.answer(text=(
+            f"Спасибо! Ваш заказ в обработке.✅ Мы свяжемся с вами в ближайшее время.\n\n"
+            f"<b>❗️ВНИМАНИЕ: С вами свяжется один из администраторов\n </b>"
+            f"<b>(@Anonzzzz, @rainyeve). Других администраторов у нас нет❗️</b>"
+            ),
+            parse_mode="HTML", reply_markup=kb.inMain)
+
+        admins = await rq.get_adminsIDS()
+        for admin in admins:
+            await callback.message.bot.send_message(
+                chat_id=admin,
+                text=(
+                    f"📄 Новый заказ\n\n"
+                    f"<b>Товар:</b> {product_name}\n\n"
+                    f"{user_contact}\n\n"
+                ),
+                parse_mode="HTML"
+            )
+    else:
+        await callback.message.answer("Недостаточно средств для покупки.")
+    
     await state.clear()

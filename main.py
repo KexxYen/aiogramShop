@@ -8,20 +8,21 @@ from aiogram import Bot, Dispatcher
 from handlers.main_handlers import MainRouter
 from handlers.fortnite_handlers import FortRouter
 from handlers.adminPanel_handlers import AdminPanelRouter
-
+from handlers.profilePayment_handlers import ProfileRouter
 from db_handler.models import create_tables
 
 async def main():
     await create_tables()
     load_dotenv()
-    token = os.getenv('TOKEN')
+    tokenBot = os.getenv('TOKEN')
 
-    bot = Bot(token=token)
+    bot = Bot(token=tokenBot)
     dp = Dispatcher()
 
     dp.include_router(MainRouter)
     dp.include_router(FortRouter)
     dp.include_router(AdminPanelRouter)
+    dp.include_router(ProfileRouter)
 
     await dp.start_polling(bot)
 
