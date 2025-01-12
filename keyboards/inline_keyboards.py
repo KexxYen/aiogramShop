@@ -224,6 +224,9 @@ buyProduct = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="✅ Оплатить ✅", callback_data= "pay")],
     [InlineKeyboardButton(text= "🔙 Назад", callback_data= "back")]
 ])
+notpay = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="В профиль", callback_data= "profile")],
+])
 
 async def BulderKeyboards(list, callback, adjust):
     keyboard = InlineKeyboardBuilder()

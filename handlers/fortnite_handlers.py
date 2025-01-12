@@ -125,7 +125,7 @@ async def receive_receipt(callback: CallbackQuery, state: FSMContext):
     price = int(data.get('product_price', 0))  # Приведение к числу, если None
     user_id = callback.from_user.id
     balance = await rq.get_balance(user_id)
-    
+    await callback.answer()
     if balance is None:
         await callback.message.answer("Ошибка: Баланс пользователя не найден.")
         return
@@ -159,7 +159,7 @@ async def receive_receipt(callback: CallbackQuery, state: FSMContext):
                 ),
                 parse_mode="HTML"
             )
+            await state.clear()
     else:
-        await callback.message.answer("Недостаточно средств для покупки.")
+        await callback.message.answer(text="🛑У вас недостаточно средств для покупки.\n\nПожалуйста, пополните баланс в личном кабинете, чтобы продолжить! 💳✨", reply_markup= kb.notpay)
     
-    await state.clear()

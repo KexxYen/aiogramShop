@@ -33,16 +33,24 @@ async def show_admin_panel(callback: CallbackQuery, state: FSMContext):
 async def show_statistics(callback: CallbackQuery):
     await callback.answer()
     col = await rq.get_col_users()
+    new_users = await rq.get_new_users()
     await callback.message.edit_media(
-        media=InputMediaPhoto(media=FSInputFile(adm), caption=(
-            f"Статистика:\n"
-            f"Число пользователей: {col}\n\n"
-            f"Всего пополнений: "
-            f"Итого сумма пополнений: "
-        ),parse_mode="HTML"),
+        media=InputMediaPhoto(
+            media=FSInputFile(adm),
+            caption="\n".join([
+                "📊 <b>Статистика:</b>",
+
+                f"👥 Число пользователей: {col}",
+                f"🕒 Новых пользователей за 1 час: {new_users['last_1_hour']}",
+                f"⏰ Новых пользователей за 6 часов: {new_users['last_6_hours']}",
+                f"🕰️ Новых пользователей за 24 часа: {new_users['last_24_hours']}",
+                f"📅 Новых пользователей за 7 дней: {new_users['last_7_days']}",
+                
+            ]),
+            parse_mode="HTML"
+        ),
         reply_markup=kb.adm,
     )
-
 #Добавление баланса пользователям
 @AdminPanelRouter.callback_query(F.data == "addbalance", IsAdmin())
 async def add_balance(callback: CallbackQuery, state: FSMContext):

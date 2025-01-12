@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional, List
+from datetime import datetime, timedelta
 
 async def add_user(tgId, tgUsername):
     async with async_session() as session:
@@ -31,6 +32,27 @@ async def get_col_users():
         col = result.scalar()  
 
     return col
+
+async def get_new_users():
+    current_time = datetime.utcnow()
+    time_intervals = {
+        "last_1_hour": current_time - timedelta(hours=1),
+        "last_6_hours": current_time - timedelta(hours=6),
+        "last_24_hours": current_time - timedelta(hours=24),
+        "last_7_days": current_time - timedelta(days=7)
+    }
+
+    results = {}
+
+    async with async_session() as session:
+        for interval_name, interval_start in time_intervals.items():
+            result = await session.execute(
+                select(func.count(User.id)).where(User.created_at >= interval_start)
+            )
+            results[interval_name] = result.scalar()
+
+    return results
+
 
 async def get_adminsLIST():
     adminList = []
