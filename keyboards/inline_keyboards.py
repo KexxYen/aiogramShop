@@ -188,7 +188,7 @@ vbucksvsbundles = InlineKeyboardMarkup(inline_keyboard=[
 
 contacts = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="📢 Телеграм канал", url="https://t.me/Fortbucks_shop")],
-    [InlineKeyboardButton(text="👤 Администратор №1", url="https://t.me/rainyeve"), InlineKeyboardButton(text="👤 Администратор №2", url="https://t.me/Anonzzzz")],
+    [InlineKeyboardButton(text="👤 Администратор №1", url="https://t.me/rainyeve"), InlineKeyboardButton(text="👤 Администратор №2", url="https://t.me/FortBucksSupport")],
     [InlineKeyboardButton(text= "🔙 Назад", callback_data= "back")]
 ])
 
