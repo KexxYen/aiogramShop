@@ -22,9 +22,9 @@ async def check_subscription(callback: CallbackQuery):
     else:
         await callback.message.answer(text="Вы всё ещё не подписаны. Подпишитесь и попробуйте снова.", reply_markup=kb.notSubscribed)
 
+
 @MainRouter.message(CommandStart())
 async def cmd_start(message:Message):
-    
     await message.answer_photo(photo= FSInputFile(logoPath), caption=f"Добро пожаловать в Fortbucks - лучший магазин Fortnite!", reply_markup= kb.main)
 
 @MainRouter.callback_query(F.data == "back")
