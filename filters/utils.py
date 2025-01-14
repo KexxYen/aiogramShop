@@ -7,7 +7,7 @@ from config import *
 load_dotenv()
 tokenBot = os.getenv('TOKEN')
 
-bot = Bot(token="REDACTED_TELEGRAM_TOKEN")
+bot = Bot(token=tokenBot)
 dp = Dispatcher()
 
 subscription_middleware = SubscriptionMiddleware(bot, ChannelID)
