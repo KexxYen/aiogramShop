@@ -5,14 +5,26 @@ from aiogram.fsm.state import StatesGroup, State
 from aiogram.fsm.context import FSMContext
 import keyboards.inline_keyboards as kb
 from config import *
+from filters.utils import subscription_middleware
 import db_handler.requests as rq
 
 MainRouter = Router()
 
 # главное меню
+@MainRouter.callback_query(F.data == "check_subscription")
+async def check_subscription(callback: CallbackQuery):
+    user_id = callback.from_user.id
+
+    if await subscription_middleware.is_subscribed(user_id):
+        await callback.message.answer(text="Спасибо за подписку✅", reply_markup=kb.inMain)
+        await rq.add_user(callback.from_user.id, callback.from_user.username)
+        await callback.answer() 
+    else:
+        await callback.message.answer(text="Вы всё ещё не подписаны. Подпишитесь и попробуйте снова.", reply_markup=kb.notSubscribed)
+
 @MainRouter.message(CommandStart())
 async def cmd_start(message:Message):
-    await rq.add_user(message.from_user.id, message.from_user.username)
+    
     await message.answer_photo(photo= FSInputFile(logoPath), caption=f"Добро пожаловать в Fortbucks - лучший магазин Fortnite!", reply_markup= kb.main)
 
 @MainRouter.callback_query(F.data == "back")

@@ -1,6 +1,6 @@
 from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.utils.keyboard import InlineKeyboardBuilder, ReplyKeyboardBuilder
-
+from config import *
 point = [
         {'name': '1000 В-баксов', 'callback': '1000VBucks', 'price': 650},
         {'name': '🔥2000 В-баксов🔥', 'callback': '2000VBucks', 'price': 1250},
@@ -22,25 +22,6 @@ bundles = [
         'callback': 'BattlePass',
         'description': None,
         'price': 679
-    },
-    {
-        'name': 'Кто смеётся последним',
-        'callback': 'TheLastLaughBundle',
-        'description': (
-            "— Экипировка Джокера + стиль LEGO®\n"
-            "— Рюкзак «Торжество веселья»\n"
-            "— Кирка «Плохая шутка»\n"
-            "— Кирка «Месть Джокера»\n"
-            "— Возд. след «Выбери карту»\n"
-            "— Экипировка Плюща + стиль LEGO®\n"
-            "— Рюкзак «Хищное растение»\n"
-            "— Кирка «Лоза Ядовитого Плюща»\n"
-            "— Экипировка Мидаса + стиль LEGO®\n"
-            "— Рюкзак «Мантия Мидаса»\n"
-            "— Кирка «Тайный советник»\n"
-            "— 1000 В-баксов"
-        ),
-        'price': 2479
     },
     {
         'name': 'Вечное странствие',
@@ -159,6 +140,11 @@ inMain = InlineKeyboardMarkup(inline_keyboard=[
 
 ])
 
+notSubscribed = InlineKeyboardMarkup(
+    inline_keyboard=[
+        [InlineKeyboardButton(text="Подписаться на канал", url=f"https://t.me/{ChannelID.lstrip('@')}")],
+        [InlineKeyboardButton(text="Проверить подписку", callback_data="check_subscription")]
+])
 
 adm = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="Изменение товаров⚙️", callback_data="editproduct"), InlineKeyboardButton(text="Статистика", callback_data="statistic") ],
