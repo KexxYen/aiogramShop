@@ -144,7 +144,7 @@ async def receive_receipt(callback: CallbackQuery, state: FSMContext):
         await callback.message.answer(text=(
             f"Спасибо! Ваш заказ в обработке.✅ Мы свяжемся с вами в ближайшее время.\n\n"
             f"<b>❗️ВНИМАНИЕ: С вами свяжется один из администраторов\n </b>"
-            f"<b>(@FortBucksSupport, @rainyeve). Других администраторов у нас нет❗️</b>"
+            f"<b>(@fortbucks_support, @fortbucksSupport). Других администраторов у нас нет❗️</b>"
             ),
             parse_mode="HTML", reply_markup=kb.inMain)
 

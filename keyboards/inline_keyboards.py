@@ -24,40 +24,6 @@ bundles = [
         'price': 679
     },
     {
-        'name': 'Вечное странствие',
-        'callback': 'InfiniteDriftPack',
-        'description': (
-            "— Экипировка Ронина + стиль LEGO®\n"
-            "— Рюкзак «Клетка разлома»\n"
-            "— Кирка «Скелетная коса»\n"
-            "— Экипировка Скитальца + стиль LEGO®\n"
-            "— Рюкзак «Защитник разлома»\n"
-            "— Кирка «Полумесяцы разлома»\n"
-            "— Экипировка Карася + стиль LEGO®\n"
-            "— Рюкзак «Подводный кувшин»\n"
-            "— Кирка «Магический трезубец»"
-        ),
-        'price': 1199
-    },
-    {
-        'name': 'Стражи Галактики',
-        'callback': 'GuardiansOfTheGalaxyPack',
-        'description': (
-            "— Экипировка Дракса + стиль LEGO®\n"
-            "— Кирка «Клинки Дракса»\n"
-            "— Рюкзак «Клинки Дракса»\n"
-            "— Экипировка Грута + стиль LEGO®\n"
-            "— Рюкзак «Геймпад Грута»\n"
-            "— Кирка «Кулак гиганта»\n"
-            "— Экипировка Мантис + стиль LEGO®\n"
-            "— Рюкзак «Маленький абилиск»\n"
-            "— Кирка «Клешни инсектоида»\n"
-            "— Эмоция «Эффект зарг-ореха»\n"
-            "— Эмоция «Танец Грута»"
-        ),
-        'price': 1699
-    },
-    {
         'name': 'Охота на вампиров',
         'callback': 'LetsHuntVampiresQuestPack',
         'description': (
@@ -83,19 +49,6 @@ bundles = [
         'price': 1249
     },
     {
-        'name': 'Ледяные легенды',
-        'callback': 'FrozenLegendsPack',
-        'description': (
-            "— Экипировка Ворона + стиль LEGO®\n"
-            "— Рюкзак «Ледяная клетка»\n"
-            "— Экипировка Рыцаря + стиль LEGO®\n"
-            "— Рюкзак «Ледяной красный щит»\n"
-            "— Экипировка Рейнжера + стиль LEGO®\n"
-            "— Рюкзак «Ледяные крылья любви»"
-        ),
-        'price': 899
-    },
-    {
         'name': 'Кошмарный рык',
         'callback': 'NightmareRoar',
         'description': (
@@ -114,6 +67,26 @@ bundles = [
             "— Комплект декора «Покои Ворона»"
         ),
         'price': 379
+    },
+    {
+        'name': 'Клуб высоких ставок',
+        'callback': 'HighStakesClubPack',
+        'description': (
+            "— Экипировка Багровой Аони\n"
+            "— Украшение «Мантия Аони»\n"
+            "— Кирка «Держатель клятвы»\n"
+            "— Обёртка «Геральдический знак»\n"
+            "— Экипировка несравненного Люсьена Уэста\n"
+            "— Украшение «Золотой Луи»\n"
+            "— Кирка «Позолоченный шип»\n"
+            "— Обёртка «Кредо Люсьена»\n"
+            "— Экипировка охотницы Хэлси\n"
+            "— Украшение «Запасные клыки»\n"
+            "— Кирка «Двойной укус»\n"
+            "— Обёртка «Убийственная мода»\n"
+            "\nПримечание: ко всем экипировкам прилагается стиль LEGO®."
+        ),
+        'price': 979
     }
 ]
 
@@ -162,7 +135,7 @@ vbucksvsbundles = InlineKeyboardMarkup(inline_keyboard=[
 
 contacts = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="📢 Телеграм канал", url="https://t.me/Fortbucks_shop")],
-    [InlineKeyboardButton(text="👤 Администратор №1", url="https://t.me/rainyeve"), InlineKeyboardButton(text="👤 Администратор №2", url="https://t.me/FortBucksSupport")],
+    [InlineKeyboardButton(text="👤 Администратор №1", url="https://t.me/fortbucks_support"), InlineKeyboardButton(text="👤 Администратор №2", url="https://t.me/FortBucksSupport")],
     [InlineKeyboardButton(text= "🔙 Назад", callback_data= "back")]
 ])
 
