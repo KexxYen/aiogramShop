@@ -5,6 +5,7 @@ from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional, List
 from datetime import datetime, timedelta
+from pytz import timezone
 
 async def add_user(tgId, tgUsername):
     async with async_session() as session:
@@ -13,6 +14,15 @@ async def add_user(tgId, tgUsername):
             session.add(User(tg_id=tgId,tg_username=tgUsername))
             await session.commit()
 
+async def add_product(category, name, description, image_url, price):
+    async with async_session() as session:
+            session.add(
+                Product(category=category,
+                        name=name,
+                        description=description,
+                        image_url=image_url,
+                        price=price))
+            await session.commit()
 
 async def get_all_users():
     usersList = []
@@ -34,12 +44,17 @@ async def get_col_users():
     return col
 
 async def get_new_users():
-    current_time = datetime.utcnow()
+    # Установим московский часовой пояс
+    moscow_tz = timezone('Europe/Moscow')
+    current_time = datetime.now(moscow_tz)  # Текущее время в московском часовом поясе
+    
+    # Создаём интервалы времени в московском часовом поясе
     time_intervals = {
-        "last_1_hour": current_time - timedelta(hours=1),
-        "last_6_hours": current_time - timedelta(hours=6),
-        "last_24_hours": current_time - timedelta(hours=24),
-        "last_7_days": current_time - timedelta(days=7)
+        "last_1_hour": (current_time - timedelta(hours=1)).replace(tzinfo=None),
+        "last_6_hours": (current_time - timedelta(hours=6)).replace(tzinfo=None),
+        "last_24_hours": (current_time - timedelta(hours=24)).replace(tzinfo=None),
+        "last_7_days": (current_time - timedelta(days=7)).replace(tzinfo=None),
+        "last_30_days": (current_time - timedelta(days=30)).replace(tzinfo=None),
     }
 
     results = {}

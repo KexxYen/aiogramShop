@@ -106,6 +106,19 @@ bundles = [
             "\nПримечание: ко всем экипировкам прилагается стиль LEGO®."
         ),
         'price': 979
+    },
+        {
+        'name': 'Крестоносец в Маске',
+        'callback': 'BatmanCapedCrusaderPack',
+        'description': (
+            "— Экипировка классического Бэтмена\n"
+            "— Украшение на спину «Плащ Бэтмена» (комикс)\n"
+            "— Экипировка Тёмного рыцаря из киновселенной\n"
+            "— Украшение на спину «Плащ Тёмного рыцаря» (фильм)\n"
+            "— Кирка «Бэт-топор»\n"
+            "— Дельтаплан «Бэтвинг»\n"
+        ),
+        'price': 979
     }
 ]
 
@@ -147,6 +160,13 @@ vbucksvsbundles = InlineKeyboardMarkup(inline_keyboard=[
     [
         InlineKeyboardButton(text="V-bucks", callback_data="addproduct:vbucks"),
         InlineKeyboardButton(text="Bundles", callback_data="addproduct:bundles")
+    ]
+])
+
+adm_add_or_no = InlineKeyboardMarkup(inline_keyboard=[
+    [
+        InlineKeyboardButton(text="✅Сохранить", callback_data="addproduct"),
+        InlineKeyboardButton(text="В админ панель", callback_data="admin_panel")
     ]
 ])
 
