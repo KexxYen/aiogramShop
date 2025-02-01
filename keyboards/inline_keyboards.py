@@ -8,7 +8,7 @@ point = [
         {'name': '5000 В-баксов', 'callback': '5000VBucks', 'price': 2550},
         {'name': '7800 В-баксов', 'callback': '7800VBucks', 'price': 3950},
         {'name': '13500 В-баксов', 'callback': '13500VBucks', 'price': 5750},
-        {'name': '27000 В-баксов', 'callback': '27000VBucks', 'price': 11250}
+        {'name': '27000 В-баксов', 'callback': '27000VBucks', 'price': 11350}
         ]
 bundles = [
     {
