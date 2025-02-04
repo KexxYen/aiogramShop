@@ -111,7 +111,7 @@ async def profile(message: Message, state: FSMContext):
             [InlineKeyboardButton(text="Перевод пришел", callback_data=f"confirm_payment:{user_id}:{amount}:{payment_id}")],
             [InlineKeyboardButton(text="Перевод не пришел", callback_data=f"reject_payment:{user_id}:{amount}:{payment_id}")]
         ])
-        # Отправка чека и текста админу
+
         sent_message = await message.bot.send_document(
             chat_id=admin,
             document=file_id,

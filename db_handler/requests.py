@@ -1,6 +1,6 @@
 from db_handler.models import async_session
 from db_handler.models import User, Product, Admin, Payment
-from sqlalchemy import select
+from sqlalchemy import select, delete
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional, List
@@ -14,15 +14,39 @@ async def add_user(tgId, tgUsername):
             session.add(User(tg_id=tgId,tg_username=tgUsername))
             await session.commit()
 
-async def add_product(category, name, description, image_url, price):
+async def add_product(category, name, callback, description, image_url, price):
     async with async_session() as session:
             session.add(
                 Product(category=category,
                         name=name,
+                        callback=callback,
                         description=description,
                         image_url=image_url,
                         price=price))
             await session.commit()
+
+async def get_products(argument: str, option):
+    """ Получает продукты по заданному аргументу и значению. """
+
+    if not hasattr(Product, argument):
+        raise ValueError(f"Некорректный аргумент для фильтрации: {argument}")
+
+    async with async_session() as session:
+        stmt = select(
+            Product.id, Product.category, Product.name, Product.callback,
+            Product.description, Product.image_url, Product.price
+        ).where(getattr(Product, argument) == option)
+
+        result = await session.execute(stmt)
+        return result.mappings().all()
+    
+async def delete_products(argument, option):
+    async with async_session() as session:
+        await session.execute(
+            delete(Product).where(getattr(Product, argument) == option)
+        )
+        await session.commit()
+
 
 async def get_all_users():
     usersList = []

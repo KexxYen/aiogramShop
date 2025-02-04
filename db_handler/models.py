@@ -1,15 +1,27 @@
 from sqlalchemy import BigInteger, Text, Numeric, TIMESTAMP, func, String
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
-from sqlalchemy.ext.asyncio import AsyncAttrs, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncAttrs, async_sessionmaker, create_async_engine, AsyncSession
 from sqlalchemy import Float
 from sqlalchemy import Numeric
+from sqlalchemy.orm import sessionmaker
 import os
 
 from dotenv import load_dotenv
 load_dotenv()
 
-engine = create_async_engine(url="postgresql+asyncpg://admin_user:REDACTED@147.45.159.80:5432/fortbucksdb")
-async_session = async_sessionmaker(engine)
+engine = create_async_engine(
+    "postgresql+asyncpg://admin_user:REDACTED@147.45.159.80:5432/fortbucksdb",
+    pool_size=10,  # Указываем размер пула
+    max_overflow=5,  # Максимальное количество дополнительных соединений
+    echo=False
+)
+
+# Создаём фабрику сессий
+async_session = sessionmaker(
+    bind=engine,
+    class_=AsyncSession,
+    expire_on_commit=False
+)
 
 # Базовый класс
 class Base(AsyncAttrs, DeclarativeBase):
@@ -50,8 +62,9 @@ class Product(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     category: Mapped[str] = mapped_column(Text,nullable=False)
     name: Mapped[str] = mapped_column(Text, nullable=False)
-    description: Mapped[str] = mapped_column(Text, nullable=False)
-    image_url: Mapped[str] = mapped_column(Text, nullable=True)
+    callback: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=True)
+    image_url: Mapped[str] = mapped_column(Text, nullable=False)
     price: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
     created_at: Mapped[str] = mapped_column(TIMESTAMP, server_default=func.now(), nullable=False)
 

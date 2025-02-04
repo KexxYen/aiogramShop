@@ -140,22 +140,65 @@ notSubscribed = InlineKeyboardMarkup(
 ])
 
 adm = InlineKeyboardMarkup(inline_keyboard=[
-    [InlineKeyboardButton(text="Изменение товаров⚙️", callback_data="editproduct"), InlineKeyboardButton(text="Статистика", callback_data="statistic") ],
-    [InlineKeyboardButton(text="Добавить баланс", callback_data="addbalance"), InlineKeyboardButton(text="-", callback_data="none"), ],
+    [InlineKeyboardButton(text="Изменение товаров⚙️", callback_data="editproduct"), InlineKeyboardButton(text="Изменение листов", callback_data="editlist") ],
+    [InlineKeyboardButton(text="Добавить баланс", callback_data="addbalance"), InlineKeyboardButton(text="Статистика", callback_data="statistic"), ],
     [InlineKeyboardButton(text="назад",callback_data="back")],
 ])
+
 adm_add_balance = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="ДА", callback_data= "add"), InlineKeyboardButton(text="Нет, в админ панель", callback_data= "admin_panel")],
     [InlineKeyboardButton(text="В главное меню", callback_data= "back")]
 ])
+
 inAdminPanel = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="В админ панель", callback_data= "admin_panel"),InlineKeyboardButton(text="В главное меню", callback_data= "back")]
 ])
+
+
 adm_edit_product = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="Добавить позицию", callback_data= "add_product"),InlineKeyboardButton(text="Удалить позицию", callback_data= "delete_product")],
-    [InlineKeyboardButton(text="Заменить позицию", callback_data= "replace_product ")],
     [InlineKeyboardButton(text="В главное меню", callback_data= "back"), InlineKeyboardButton(text="В админ панель", callback_data= "admin_panel")]
 ])
+
+deletecategory = InlineKeyboardMarkup(inline_keyboard=[
+    [
+        InlineKeyboardButton(text="V-bucks", callback_data="deleteproduct:vbucks"),
+        InlineKeyboardButton(text="Bundles", callback_data="deleteproduct:bundles")
+    ],
+    [
+          InlineKeyboardButton(text="назад", callback_data= "editproduct"), 
+    ]
+
+])
+
+replacecategory = InlineKeyboardMarkup(inline_keyboard=[
+    [
+        InlineKeyboardButton(text="V-bucks", callback_data="listreplace:vbucks"),
+        InlineKeyboardButton(text="Bundles", callback_data="listreplace:bundles")
+    ],
+    [
+          InlineKeyboardButton(text="назад", callback_data= "editproduct"), 
+    ]
+
+])
+
+replaceready = InlineKeyboardMarkup(inline_keyboard=[
+    [
+        InlineKeyboardButton(text="✅Подтвердить", callback_data="replaceready"),
+    ],
+    [
+          InlineKeyboardButton(text="назад", callback_data= "editlist"), 
+    ]
+
+])
+
+delete = InlineKeyboardMarkup(inline_keyboard=[
+    [
+        InlineKeyboardButton(text="❌Удалить", callback_data="readyfordel"),
+        InlineKeyboardButton(text="В админ панель", callback_data="admin_panel")
+    ]
+])
+
 vbucksvsbundles = InlineKeyboardMarkup(inline_keyboard=[
     [
         InlineKeyboardButton(text="V-bucks", callback_data="addproduct:vbucks"),
@@ -165,10 +208,11 @@ vbucksvsbundles = InlineKeyboardMarkup(inline_keyboard=[
 
 adm_add_or_no = InlineKeyboardMarkup(inline_keyboard=[
     [
-        InlineKeyboardButton(text="✅Сохранить", callback_data="addproduct"),
+        InlineKeyboardButton(text="✅Сохранить", callback_data="addProduct"),
         InlineKeyboardButton(text="В админ панель", callback_data="admin_panel")
     ]
 ])
+
 
 
 
@@ -194,18 +238,19 @@ shop = InlineKeyboardMarkup(inline_keyboard=[
 ])
 
 shopFortnite = InlineKeyboardMarkup(inline_keyboard=[
-    [InlineKeyboardButton(text="💎 В-баксы", callback_data= "v-bucks"), InlineKeyboardButton(text="🎁 Наборы", callback_data= "bundles")],
+    [InlineKeyboardButton(text="💎 В-баксы", callback_data= "product:vbucks"), InlineKeyboardButton(text="🎁 Наборы", callback_data= "product:bundles")],
     [InlineKeyboardButton(text= "🔙 Назад", callback_data= "back")]
 ])
 
-productVbucks = InlineKeyboardMarkup(inline_keyboard=[
+productvbucks = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="🛒 Купить", callback_data= "buy")],
-    [InlineKeyboardButton(text= "🔙 Назад", callback_data= "v-bucks")]
+    [InlineKeyboardButton(text= "🔙 Назад", callback_data= "product:vbucks")]
 ])
-productBundles = InlineKeyboardMarkup(inline_keyboard=[
+productbundles = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="🛒 Купить", callback_data= "buy")],
-    [InlineKeyboardButton(text= "🔙 Назад", callback_data= "bundles")]
+    [InlineKeyboardButton(text= "🔙 Назад", callback_data= "product:bundles")]
 ])
+
 buyProduct = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="✅ Оплатить ✅", callback_data= "pay")],
     [InlineKeyboardButton(text= "🔙 Назад", callback_data= "back")]
@@ -214,12 +259,10 @@ notpay = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="В профиль", callback_data= "profile")],
 ])
 
-async def BulderKeyboards(list, callback, adjust):
+async def BulderKeyboards(list, callback_back, callback_product, adjust):
     keyboard = InlineKeyboardBuilder()
     for l in list:
-        if l['name'] == "Отряд Fortnite" or l['name'] == "Боевой пропуск":
-            keyboard.add(InlineKeyboardButton(text=f"{l['name']} | {l['price']}₽", callback_data=l['callback']))
-        else:
-            keyboard.add(InlineKeyboardButton(text=f"{l['name']}", callback_data=l['callback']))
-    keyboard.add(InlineKeyboardButton(text="🔙 Назад", callback_data=callback))
+            keyboard.add(InlineKeyboardButton(text=f"{l["name"]}", callback_data=f"{callback_product}:{l["callback"]}"))
+
+    keyboard.add(InlineKeyboardButton(text="🔙 Назад", callback_data=callback_back))
     return keyboard.adjust(adjust).as_markup()

@@ -8,7 +8,7 @@ import keyboards.reply_keyboards as re_kb
 from config import *
 from filters.is_admin import IsAdmin
 import db_handler.requests as rq
-
+import filters.utils as ut
 import os
 from aiofiles import open as aio_open
 from uuid import uuid4
@@ -139,15 +139,15 @@ async def add_vbucks(callback: CallbackQuery, state: FSMContext):
     await state.update_data(category=category)
 
     await state.set_state(AddProduct.wait_name)
-    await callback.message.edit_media(InputMediaPhoto(media=FSInputFile(adm), caption="Напишите название товара и колбек(Отряд Fortnite-FortniteCrew)"), reply_markup= kb.inAdminPanel)
+    await callback.message.edit_media(InputMediaPhoto(media=FSInputFile(adm), caption="Напишите название товара и колбек(Отряд Fortnite:FortniteCrew или 1000 В-баксов:1000VBucks)"), reply_markup= kb.inAdminPanel)
 
 @AdminPanelRouter.message(AddProduct.wait_name)
 async def add_vbucks(message: Message, state: FSMContext):
-    input = message.text
-    await state.update_data(name=input)
+    name, callback = message.text.split(":")
+    await state.update_data(name=name, callback=callback)
 
     await state.set_state(AddProduct.wait_description)
-    await message.answer(text="Отправьте описание товара", reply_markup=kb.inAdminPanel)
+    await message.answer(text="Отправьте описание товара(если его нет отравьте «-»')", reply_markup=kb.inAdminPanel)
 
 @AdminPanelRouter.message(AddProduct.wait_description)
 async def add_vbucks(message: Message, state: FSMContext):
@@ -164,7 +164,7 @@ async def add_vbucks(message: Message, state: FSMContext):
         return
     
     input = message.photo[-1].file_id
-    await state.update_data(image=input)
+    await state.update_data(image_id=input)
     
     await state.set_state(AddProduct.wait_price)
     await message.answer(text="Отправьте цену товара", reply_markup=kb.inAdminPanel)
@@ -182,15 +182,17 @@ async def add_vbucks(message: Message, state: FSMContext):
 
     category = data.get('category')
     name = data.get('name')
+    product_callback = data.get('callback')
     description = data.get('description')
-    image = data.get('image')
+    image_id = data.get('image_id')
     price = data.get('price')
     
     await message.answer_photo(
-    photo=image,
+    photo=image_id,
     caption=(
         f"<b>Категория:</b> {category}\n\n"
         f"<b>💎Название:</b> {name}\n"
+        f"<b>🔙Колбек:</b> {product_callback}\n"
         f"<b>💰Цена:</b> {price}\n\n"
         f"<b>📃Описание:\n</b> {description}\n"
     )
@@ -198,25 +200,141 @@ async def add_vbucks(message: Message, state: FSMContext):
     reply_markup=kb.adm_add_or_no
 )
     
-# @AdminPanelRouter.callback_query("addproduct")
-# async def add_vbucks(callback: CallbackQuery, state: FSMContext):
+@AdminPanelRouter.callback_query(F.data == "addProduct")
+async def add_vbucks(callback: CallbackQuery, state: FSMContext):
 
-#     data = await state.get_data()
+    data = await state.get_data()
 
-#     category = data.get('category')
-#     name = data.get('name')
-#     description = data.get('description')
-#     image = data.get('image') 
-#     price = data.get('price')
+    category = data.get('category')
+    name = data.get('name')
+    product_callback = data.get('callback')
+    description = data.get('description')
+    image_id = data.get('image_id') 
+    price = data.get('price')
 
-#     file_path = f"image/{category}_img"  # Папка для сохранения
+    file_path = await ut.download_image(image_id, category, product_callback)
+    if description == "-":
+        description = None
 
-#     await add_product(
-#         category=category,
-#         name=name,
-#         description=description,
-#         image_url=file_path,  
-#         price=price
-#     )
+    await rq.add_product(
+        category=category,
+        name=name,
+        callback=product_callback,
+        description=description,
+        image_url=file_path,  
+        price=price
+    )
+    await callback.answer()
+    await callback.message.answer("Продукт успешно добавлен!")
+    await state.clear()
 
-#     await callback.message.answer("Продукт успешно добавлен!")
+@AdminPanelRouter.callback_query(F.data == "delete_product")
+async def delete_product(callback: CallbackQuery):
+    await callback.answer()
+    await callback.message.edit_media(
+        InputMediaPhoto(media=FSInputFile(adm), caption=f"Выберите категорию товара для удаления:"), 
+        reply_markup=kb.deletecategory
+    )
+
+@AdminPanelRouter.callback_query(F.data.startswith("deleteproduct"))
+async def delete_product(callback: CallbackQuery, state: FSMContext):
+    await callback.answer()
+    _, category = callback.data.split(":")
+
+    product_list = await rq.get_products("category", category)
+    await state.update_data(category=category)
+
+    await callback.message.edit_media(
+        InputMediaPhoto(media=FSInputFile(adm), caption=f"Выберите товар для удаления:"), 
+        reply_markup=await kb.BulderKeyboards(product_list, "delete_product", "delcallback", 1)
+    )
+
+@AdminPanelRouter.callback_query(F.data.startswith("delcallback"))
+async def delete_product(callback: CallbackQuery, state: FSMContext):
+    await callback.answer()
+    _, product_callback = callback.data.split(":")
+
+    product_list = await rq.get_products("callback", product_callback)
+    product = product_list[0]
+    image_url = product['image_url']
+
+    await state.update_data(product_callback=product_callback)
+
+    await callback.message.edit_media(
+        InputMediaPhoto(media=FSInputFile(image_url), caption=(
+            f"Название: {product['name']}\n"
+            f"Цена: {product['price']}"
+            )),
+        reply_markup= kb.delete
+        )
+
+@AdminPanelRouter.callback_query(F.data == "readyfordel")
+async def delete_product(callback: CallbackQuery, state: FSMContext):
+    await callback.answer()
+    data = await state.get_data()
+    
+    product_callback = data.get("product_callback")
+    category = data.get("category")
+
+    if not product_callback:
+        await callback.message.answer("Ошибка: Не удалось получить данные о продукте.")
+        return
+    
+    await rq.delete_products("callback", product_callback)
+    result = await ut.delete_image(category, product_callback)
+    print(result)
+    await callback.message.edit_media(
+        InputMediaPhoto(media=FSInputFile(adm), caption="Товар успешно удалён"),
+        reply_markup=kb.inAdminPanel
+    )
+    await state.clear()
+
+# Изменение листов товаров
+class ListReplace(StatesGroup):
+    wait_photo = State()
+
+@AdminPanelRouter.callback_query(F.data == "editlist")
+async def edit_list(callback: CallbackQuery):
+    await callback.answer()
+    await callback.message.edit_media(
+        InputMediaPhoto(media=FSInputFile(adm), caption="Выберите категорию, лист которой хотите поменять:"),
+        reply_markup=kb.replacecategory
+    )
+
+@AdminPanelRouter.callback_query(F.data.startswith("listreplace"))
+async def replace_list_image(callback: CallbackQuery, state: FSMContext):
+    await callback.answer()
+    _, list_callback = callback.data.split(":")
+
+    await state.set_state(ListReplace.wait_photo)
+    await state.update_data(list_callback=list_callback)
+    await callback.message.edit_media(
+        InputMediaPhoto(media=FSInputFile(f"image/other_img/{list_callback}List.png"), caption="Отправьте новое изображение:"),
+        reply_markup=kb.inAdminPanel
+    )
+
+@AdminPanelRouter.message(ListReplace.wait_photo)
+async def process_new_image(message: Message, state: FSMContext):
+    if not message.photo:
+        await message.answer(text="Пожалуйста, отправьте фото товара.", reply_markup=kb.inAdminPanel)
+        return
+
+    image_file_id = message.photo[-1].file_id
+    await state.update_data(image_url=image_file_id)
+    await message.answer_photo(photo=image_file_id, caption="Подтвердите замену изображения:", reply_markup=kb.replaceready)
+
+@AdminPanelRouter.callback_query(F.data == "replaceready")
+async def confirm_image_replacement(callback: CallbackQuery, state: FSMContext):
+    data = await state.get_data()
+    image_file_id = data.get("image_url")
+    list_callback = data.get("list_callback")
+
+    # Удаление старого изображения и сохранение нового
+    await ut.delete_image("other", f"{list_callback}List")
+    await ut.download_image(image_file_id, "other", f"{list_callback}List")
+
+    await callback.message.edit_media(
+        InputMediaPhoto(media=FSInputFile(f"image/other_img/{list_callback}List.png"), caption="✅ Изображение успешно заменено ✅"),
+        reply_markup=kb.inAdminPanel
+    )
+    await state.clear()

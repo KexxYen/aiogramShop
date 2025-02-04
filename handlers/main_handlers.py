@@ -30,7 +30,6 @@ async def cmd_start(message:Message):
 @MainRouter.callback_query(F.data == "back")
 async def shop(callback: CallbackQuery, state: FSMContext):
     await state.clear()
-    await rq.add_user(callback.from_user.id, callback.from_user.username)
     await callback.answer()
     await callback.message.edit_media(
         InputMediaPhoto(media=FSInputFile(logoPath), caption="Добро пожаловать в Fortbucks - лучший магазин Fortnite!"),
@@ -51,7 +50,6 @@ async def contacts (callback: CallbackQuery):
 @MainRouter.callback_query(F.data == "shop")
 async def shop(callback: CallbackQuery):
     await callback.answer()
-    await rq.add_user(callback.from_user.id, callback.from_user.username)
     await callback.message.edit_media(
         InputMediaPhoto(media=FSInputFile(logoPath), caption="Выберите игру"),
         reply_markup=kb.shop

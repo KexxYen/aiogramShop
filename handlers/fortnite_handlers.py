@@ -6,6 +6,7 @@ from aiogram.fsm.context import FSMContext
 import keyboards.inline_keyboards as kb
 import db_handler.requests as rq
 from config import *
+import os
 
 FortRouter = Router()
 
@@ -26,75 +27,56 @@ async def fortnite(callback: CallbackQuery):
         InputMediaPhoto(media=FSInputFile("img/products.png"), caption="Выберите категорию товара"),
         reply_markup=kb.shopFortnite
     )
-# донат вбакс
-@FortRouter.callback_query(F.data == "v-bucks")
-async def vbucks(callback: CallbackQuery):
-    await callback.answer()
-    await callback.message.edit_media(
-        InputMediaPhoto(media=FSInputFile("img/vbucks_img/VbucksList.png"), caption="Выберите тип товара"),
-        reply_markup= await kb.BulderKeyboards(kb.point, "fortnite", 2)
-    )
-#донат наборы
-@FortRouter.callback_query(F.data == "bundles")
-async def vbucks(callback: CallbackQuery):
-    await callback.answer()
-    await callback.message.edit_media(
-        InputMediaPhoto(media=FSInputFile("img/bundles/BundlesList.png"), caption="Выберите тип товара"),
-        reply_markup= await kb.BulderKeyboards(kb.bundles, "fortnite", 1)
-    )
 
-@FortRouter.callback_query(F.data.in_([item['callback'] for item in kb.point]))
-async def handle_vbucks(callback: CallbackQuery, state: FSMContext):
-    selected_item = next((item for item in kb.point if item['callback'] == callback.data), None)
-    if selected_item:
-        image_url =f"img/vbucks_img/{selected_item['callback']}.png"
-        await state.update_data(product_name=selected_item['name'],
-                                product_price=selected_item.get('price', 'Цена не указана'),
-                                image=image_url)
-        
-        await callback.message.edit_media(
-            InputMediaPhoto(
-                media=FSInputFile(image_url),
-                caption=(
-                    f"<b>💎 Товар:</b> {selected_item['name']} \n"
-                    f"<b>💰 Стоимость:</b> {selected_item.get('price', 'Цена не указана')} рублей\n\n"
-                    f"❗️ Перед совершением покупки, пожалуйста, ознакомьтесь с "
-                    f"<b><a href='https://telegra.ph/Instrukciya-po-pokupke-01-05'>инструкцией</a></b>"
-                ),
-                parse_mode="HTML"
-            ),
-            reply_markup=kb.productVbucks
-        )
-
-@FortRouter.callback_query(F.data.in_([item['callback'] for item in kb.bundles]))
-async def handle_bundles(callback: CallbackQuery, state: FSMContext):
-    selected_item = next((item for item in kb.bundles if item['callback'] == callback.data), None)
+@FortRouter.callback_query(F.data.startswith("product"))
+async def vbucks_or_bundles(callback: CallbackQuery):
+    await callback.answer()
     
-    if selected_item:
-        image_url =f"img/bundles/{selected_item['callback']}.png"
-        await state.update_data(
-            product_name=selected_item['name'],
-            product_price=selected_item.get('price', 'Цена не указана'),
-            image=image_url
-        )
+    _, category = callback.data.split(':')
+    prodList = await rq.get_products("category", category)
+    columns = 2 if category == "vbucks" else 1
+    await callback.message.edit_media(
+        InputMediaPhoto(media=FSInputFile(f"image/other_img/{category}List.png"), caption="Выберите тип товара"),
+        reply_markup=await kb.BulderKeyboards(prodList, "fortnite", "prodcallback", columns)
+    )
 
-        description = selected_item.get('description')
-        description_text = f"<b>📃 Описание:</b>\n{description}\n\n" if description else ""
+@FortRouter.callback_query(F.data.startswith("prodcallback"))
+async def cardProduct(callback: CallbackQuery, state: FSMContext):
+    await callback.answer()
+    _, product_callback = callback.data.split(":")
 
-        await callback.message.edit_media(
-            InputMediaPhoto(
-                media=FSInputFile(image_url),
-                caption=(
-                    f"<b>💎 Товар:</b> {selected_item['name']} \n"
-                    f"<b>💰 Стоимость:</b> {selected_item.get('price', 'Цена не указана')} рублей\n\n"
-                    f"{description_text}"
-                    f"❗️ Перед совершением покупки, пожалуйста, ознакомьтесь с "
-                    f"<b><a href='https://telegra.ph/Instrukciya-po-pokupke-01-05'>инструкцией</a></b>"
-                ),
-                parse_mode="HTML"
-            ),
-            reply_markup=kb.productBundles
-        )
+    product_list = await rq.get_products("callback", product_callback)
+    product = product_list[0]
+    
+    image_url = product['image_url']
+    name = product['name']
+    price = product['price']
+    description = product.get('description')  # Используем .get() для безопасности
+    category = product['category']
+    
+    keyboard = kb.productbundles if category == "bundles" else kb.productvbucks
+    description_text = f"📜 <b>Описание:\n</b>{description}\n\n" if description else ""
+
+    await state.update_data(
+        product_name=name,
+        product_price=price,
+        image=image_url
+    )
+    await callback.message.edit_media(
+             InputMediaPhoto(
+                 media=FSInputFile(image_url),
+                 caption=(
+                     f"<b>💎 Товар:</b> {name} \n"
+                     f"<b>💰 Стоимость:</b> {int(price)} рублей\n\n"
+                     f"{description_text}"
+                     f"❗️ Перед совершением покупки, пожалуйста, ознакомьтесь с "
+                     f"<b><a href='https://telegra.ph/Instrukciya-po-pokupke-01-05'>инструкцией</a></b>"
+                 ),
+                 parse_mode="HTML"
+             ),
+             reply_markup=keyboard
+         )
+
 
 @FortRouter.callback_query(F.data == "buy")
 async def vbucks(callback: CallbackQuery, state: FSMContext):
@@ -109,7 +91,7 @@ async def vbucks(callback: CallbackQuery, state: FSMContext):
             media=FSInputFile(image_url),
             caption=(
                 f"<b>💎 Товар:</b> {product_name} \n"
-                f"<b>💰 Стоимость:</b> {product_price},00₽ \n\n"
+                f"<b>💰 Стоимость:</b> {product_price}₽ \n\n"
                 f"<b>⚠️ Подтвердите покупку</b>"
             ),
             parse_mode="HTML"
@@ -117,15 +99,15 @@ async def vbucks(callback: CallbackQuery, state: FSMContext):
     )
 
 
-
-
 @FortRouter.callback_query(F.data == "pay")
 async def receive_receipt(callback: CallbackQuery, state: FSMContext):
+    await callback.answer()
+
     data = await state.get_data()
-    price = int(data.get('product_price', 0))  # Приведение к числу, если None
+    price = int(data.get('product_price', 0))
     user_id = callback.from_user.id
     balance = await rq.get_balance(user_id)
-    await callback.answer()
+
     if balance is None:
         await callback.message.answer("Ошибка: Баланс пользователя не найден.")
         return
