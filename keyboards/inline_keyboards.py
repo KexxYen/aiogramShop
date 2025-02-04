@@ -262,7 +262,7 @@ notpay = InlineKeyboardMarkup(inline_keyboard=[
 async def BulderKeyboards(list, callback_back, callback_product, adjust):
     keyboard = InlineKeyboardBuilder()
     for l in list:
-            keyboard.add(InlineKeyboardButton(text=f"{l["name"]}", callback_data=f"{callback_product}:{l["callback"]}"))
+            keyboard.add(InlineKeyboardButton(text=f"{l['name']}", callback_data=f"{callback_product}:{l['callback']}"))
 
     keyboard.add(InlineKeyboardButton(text="🔙 Назад", callback_data=callback_back))
     return keyboard.adjust(adjust).as_markup()
