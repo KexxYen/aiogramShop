@@ -26,6 +26,7 @@ async def check_subscription(callback: CallbackQuery):
 @MainRouter.message(CommandStart())
 async def cmd_start(message:Message):
     await message.answer_photo(photo= FSInputFile(logoPath), caption=f"Добро пожаловать в Fortbucks - лучший магазин Fortnite!", reply_markup= kb.main)
+    await rq.add_user(message.from_user.id, message.from_user.username)
 
 @MainRouter.callback_query(F.data == "back")
 async def shop(callback: CallbackQuery, state: FSMContext):

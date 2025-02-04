@@ -25,27 +25,22 @@ async def add_product(category, name, callback, description, image_url, price):
                         price=price))
             await session.commit()
 
-async def get_products(argument: str, option):
-    """ Получает продукты по заданному аргументу и значению. """
+async def get_products(argument, option):
 
     if not hasattr(Product, argument):
         raise ValueError(f"Некорректный аргумент для фильтрации: {argument}")
 
     async with async_session() as session:
-        stmt = select(
-            Product.id, Product.category, Product.name, Product.callback,
-            Product.description, Product.image_url, Product.price
-        ).where(getattr(Product, argument) == option)
-
+        stmt = (
+            select(
+                Product.id, Product.category, Product.name, Product.callback,
+                Product.description, Product.image_url, Product.price
+            )
+            .where(getattr(Product, argument) == option)
+            .order_by(Product.id)
+        )
         result = await session.execute(stmt)
         return result.mappings().all()
-    
-async def delete_products(argument, option):
-    async with async_session() as session:
-        await session.execute(
-            delete(Product).where(getattr(Product, argument) == option)
-        )
-        await session.commit()
 
 
 async def get_all_users():
