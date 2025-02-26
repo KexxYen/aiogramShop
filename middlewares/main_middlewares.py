@@ -1,9 +1,8 @@
-from typing import Any, Awaitable, Callable, Dict
-from aiogram import BaseMiddleware
 from aiogram import BaseMiddleware
 from aiogram.types import Message, CallbackQuery
 from aiogram.exceptions import TelegramBadRequest
 import keyboards.inline_keyboards as kb
+
 
 class SubscriptionMiddleware(BaseMiddleware):
     def __init__(self, bot, channel_id):
@@ -33,7 +32,8 @@ class SubscriptionMiddleware(BaseMiddleware):
                 )
             elif isinstance(event, CallbackQuery):
                 await event.answer()
-                await event.message.answer("Вы ещё не подписаны. Подпишитесь и нажмите «Проверить подписку».",reply_markup= kb.notSubscribed)
+                await event.message.answer("Вы ещё не подписаны. Подпишитесь и нажмите «Проверить подписку».",
+                                           reply_markup=kb.notSubscribed)
             return
 
         return await handler(event, data)

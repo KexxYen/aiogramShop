@@ -4,9 +4,10 @@ from aiogram.types import Message, FSInputFile, CallbackQuery, InputMediaPhoto
 from aiogram.fsm.state import StatesGroup, State
 from aiogram.fsm.context import FSMContext
 import keyboards.inline_keyboards as kb
-import db_handler.requests as rq
+import db_handler.requests_db as rq
 from config import *
 import os
+from datetime import datetime 
 
 FortRouter = Router()
 
@@ -51,7 +52,7 @@ async def cardProduct(callback: CallbackQuery, state: FSMContext):
     image_url = product['image_url']
     name = product['name']
     price = product['price']
-    description = product.get('description')  # Используем .get() для безопасности
+    description = product.get('description')
     category = product['category']
     
     keyboard = kb.productbundles if category == "bundles" else kb.productvbucks
@@ -59,6 +60,7 @@ async def cardProduct(callback: CallbackQuery, state: FSMContext):
 
     await state.update_data(
         product_name=name,
+        product_callback=product_callback,
         product_price=price,
         image=image_url
     )
@@ -92,7 +94,7 @@ async def vbucks(callback: CallbackQuery, state: FSMContext):
             caption=(
                 f"<b>💎 Товар:</b> {product_name} \n"
                 f"<b>💰 Стоимость:</b> {product_price}₽ \n\n"
-                f"<b>⚠️ Подтвердите покупку</b>"
+                f"<b>⚠️ Подтвердите покупку ⚠️</b>"
             ),
             parse_mode="HTML"
         ),reply_markup=kb.buyProduct
@@ -114,32 +116,34 @@ async def receive_receipt(callback: CallbackQuery, state: FSMContext):
     
     if int(balance) >= price:
         await rq.min_balance(user_id, price)
-        product_name = data.get('product_name', 'Неизвестный товар')
 
-        user_contact = (
-            f"<b>Покупатель:</b>\n"
-            f"Имя: {callback.from_user.first_name or 'Не указано'}\n"
-            f"Username: @{callback.from_user.username or 'Не указан'}\n"
-            f"ID: {callback.from_user.id}"
-        )
+        product_name = data.get('product_name', 'Неизвестный товар')
+        product_callback = data.get('product_callback') 
+
+        today_date = datetime.now().strftime("%y%m%d%H%M")
+        order_number = f"{user_id}-{today_date}"
+
+        await rq.add_offer(callback.from_user.id, product_callback, order_number)
+
+
 
         await callback.message.answer(text=(
-            f"Спасибо! Ваш заказ в обработке.✅ Мы свяжемся с вами в ближайшее время.\n\n"
-            f"<b>❗️ВНИМАНИЕ: С вами свяжется один из администраторов\n </b>"
-            f"<b>(@fortbucks_support, @fortbucksSupport). Других администраторов у нас нет❗️</b>"
+            f"<b>📦 Заказ №{order_number}\n\n</b>"
+            f"✅ Ваш заказ в очереди!\n"
+            f"Мы свяжемся с вами в ближайшее время.\n\n"
+            f"<b>Пожалуйста, обратите внимание</b>, что всё общение проходит через бота!"
             ),
             parse_mode="HTML", reply_markup=kb.inMain)
-
+        
         admins = await rq.get_adminsIDS()
         for admin in admins:
             await callback.message.bot.send_message(
                 chat_id=admin,
-                text=(
-                    f"📄 Новый заказ\n\n"
-                    f"<b>Товар:</b> {product_name}\n\n"
-                    f"{user_contact}\n\n"
+                text=(  
+                    f"<b>🎟️ Новый заказ №{order_number}</b>\n\n"
+                    f"<b>Товар: {product_name} — {price}₽</b>\n\n"
                 ),
-                parse_mode="HTML"
+                parse_mode="HTML", reply_markup=kb.adm_order
             )
             await state.clear()
     else:

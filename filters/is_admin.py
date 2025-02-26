@@ -1,6 +1,6 @@
 from aiogram.filters import BaseFilter
 from aiogram.types import Message
-from db_handler.requests import get_adminsIDS  
+from db_handler.requests_db import get_adminsIDS  
 
 class IsAdmin(BaseFilter):
     async def __call__(self, message: Message) -> bool:

@@ -4,24 +4,17 @@ from aiogram.types import Message, FSInputFile, CallbackQuery, InputMediaPhoto
 from aiogram.fsm.state import StatesGroup, State
 from aiogram.fsm.context import FSMContext
 import keyboards.inline_keyboards as kb
-import keyboards.reply_keyboards as re_kb
-from config import *
+import keyboards.reply_keyboards as rkb
+from config import adm, bot, GREETING_MESSAGE, EMAIL_CODE_LOGIN, EMAIL_CODE_REGION_CHANGE, FAREWELL_MESSAGE
 from filters.is_admin import IsAdmin
-import db_handler.requests as rq
+import db_handler.requests_db as rq
 import filters.utils as ut
-import os
-from aiofiles import open as aio_open
-from uuid import uuid4
 
 
 AdminPanelRouter = Router()
 
-class AddBalance(StatesGroup):
-    wait_id = State()
-    wait_sum = State()
-    all_right = State()
 
-# Запуск админ панели
+"""Запуск админ панели"""
 @AdminPanelRouter.message(Command("admin"), IsAdmin())
 async def show_admin_panel(message: Message, state: FSMContext):
     await state.clear()
@@ -33,7 +26,11 @@ async def show_admin_panel(callback: CallbackQuery, state: FSMContext):
     await state.clear()
     await callback.message.edit_media(media=InputMediaPhoto(media=FSInputFile(adm), caption="Админ панель"), reply_markup=kb.adm)
 
-#Статистика бота
+
+
+
+
+"""Статистика бота"""
 @AdminPanelRouter.callback_query(F.data == "statistic", IsAdmin())
 async def show_statistics(callback: CallbackQuery):
     await callback.answer()
@@ -45,10 +42,11 @@ async def show_statistics(callback: CallbackQuery):
             caption="\n".join([
                 "📊 <b>Статистика:</b>",
 
-                f"👥 Число пользователей: {col}",
+                f"👥 Число пользователей: {col}\n",
                 f"🕒 Новых пользователей за 1 час: {new_users['last_1_hour']}",
                 f"⏰ Новых пользователей за 6 часов: {new_users['last_6_hours']}",
                 f"🕰️ Новых пользователей за 24 часа: {new_users['last_24_hours']}",
+                f"🕰️ Новых пользователей за 3 дня: {new_users['last_3days']}",
                 f"📅 Новых пользователей за 7 дней: {new_users['last_7_days']}",
                 f"📅 Новых пользователей за 30 дней: {new_users['last_30_days']}",
                 
@@ -57,7 +55,17 @@ async def show_statistics(callback: CallbackQuery):
         ),
         reply_markup=kb.adm,
     )
-#Добавление баланса пользователям
+
+
+
+
+
+"""Добавление баланса пользователям"""
+class AddBalance(StatesGroup):
+    wait_id = State()
+    wait_sum = State()
+    all_right = State()
+
 @AdminPanelRouter.callback_query(F.data == "addbalance", IsAdmin())
 async def add_balance(callback: CallbackQuery, state: FSMContext):
     await callback.answer()
@@ -114,7 +122,10 @@ async def add_sum_on_balance(callback: CallbackQuery, state: FSMContext):
     await state.clear()
 
 
-# Добавление/удаление товаров 
+
+
+
+"""Добавление/удаление товаров"""
 class AddProduct(StatesGroup):
     wait_name = State()
     wait_description = State()
@@ -225,9 +236,14 @@ async def add_vbucks(callback: CallbackQuery, state: FSMContext):
         price=price
     )
     await callback.answer()
-    await callback.message.answer("Продукт успешно добавлен!")
+    await callback.message.answer("Продукт успешно добавлен!", reply_markup=kb.inAdminPanel)
     await state.clear()
 
+
+
+
+
+"""Удаление продуктов"""
 @AdminPanelRouter.callback_query(F.data == "delete_product")
 async def delete_product(callback: CallbackQuery):
     await callback.answer()
@@ -289,7 +305,11 @@ async def delete_product(callback: CallbackQuery, state: FSMContext):
     )
     await state.clear()
 
-# Изменение листов товаров
+
+
+
+
+"""Изменение листов товаров"""
 class ListReplace(StatesGroup):
     wait_photo = State()
 
@@ -338,3 +358,139 @@ async def confirm_image_replacement(callback: CallbackQuery, state: FSMContext):
         reply_markup=kb.inAdminPanel
     )
     await state.clear()
+
+
+
+
+"""Заказы"""
+@AdminPanelRouter.callback_query(F.data == "orderspending")
+async def get_offers_pending(callback: CallbackQuery):
+    offers = await rq.get_offers_pending()
+    
+    await callback.message.edit_media(
+        InputMediaPhoto(media=FSInputFile(adm), caption="Заказы в очереди: "),
+        reply_markup= await kb.OffersBuilderKeyboards(offers, "admin_panel", "offer_num",  1)
+    )
+
+@AdminPanelRouter.callback_query(F.data.startswith("offer_num"))
+async def get_offers_pending(callback: CallbackQuery, state: FSMContext):
+    await callback.answer()
+    _, offer_num = callback.data.split(":")
+
+    offers = await rq.get_offer_data(offer_num)
+    offer = offers[0]
+    offer_user_id = offer["tg_id"]
+
+    products = await rq.get_products("callback", offer["product_callback"])
+    product = products[0]
+
+    users = await rq.get_user("tg_id", offer_user_id)
+    await callback.message.edit_media(
+        InputMediaPhoto(media=FSInputFile(adm), caption=(
+                                f"<b>Заказ №{offer_num}</b> \n\n"
+                                f"<b>Покупатель:</b> @{users['tg_username']} (id: {offer_user_id})\n"
+                                f"<b>Товар:</b> {product['name']} — {product['price']}₽\n\n"
+                                f"<b>Нажмите «Начать чат», чтобы начать выполнение</b>"
+
+                                    ), parse_mode= "HTML"
+        ),
+        reply_markup= kb.start_offer
+    )
+
+    await state.update_data(user_id=offer_user_id, offer_num=offer_num, product_name=product['name'])
+
+
+@AdminPanelRouter.callback_query(F.data == "start_chat")
+async def start_chat(callback: CallbackQuery, state: FSMContext):
+    data = await state.get_data()
+    offer_user_id = data.get("user_id")
+    offer_num = data.get("offer_num")
+
+    await rq.save_chat_session(admin_id=callback.from_user.id, user_id=offer_user_id, order_num=offer_num)
+    await bot.send_message(offer_user_id, f"Заказ №{offer_num} готов к выполнению. К вам подкючился администратор, вы можете общаться.")
+    await callback.message.answer("Чат с покупателем активирован!", reply_markup=rkb.offer)
+
+@AdminPanelRouter.message()
+async def forward_messages(message: Message):
+    chat_session = await rq.get_chat_session(user_id=message.from_user.id)
+
+    # Обработка завершения заказа
+    if message.text == "✅ Завершить заказ":
+        if chat_session:
+            await rq.delete_order(chat_session)
+            await rq.update_offer_status(chat_session.order_number, "completed", chat_session.admin_id)
+            await bot.send_message(chat_session.admin_id, "✅ Заказ завершён! Чат закрыт.", reply_markup= kb.inAdminPanel)
+            await bot.send_message(chat_session.user_id, "✅ Ваш заказ выполнен! Чат закрыт.", reply_markup= kb.inMain)
+        else:
+            await bot.send_message(message.from_user.id, "❌ Ошибка: Нет активного чата для завершения заказа.")
+
+    # Обработка отложения заказа
+    elif message.text == "⏳ Отложить заказ!":
+        if chat_session:
+            await rq.delete_order(chat_session)
+            await bot.send_message(chat_session.admin_id, "⏳ Заказ отложен! Чат сохранён, но заказ в ожидании.", reply_markup=kb.inMain)
+            await bot.send_message(chat_session.user_id, "<b>⏳ Ваш заказ временно отложен из-за долгого ожидания ответа.</b>\n\nКак только будете готовы продолжить, пожалуйста, перейдите в профиль и нажмите «Готов к выполнению».", reply_markup=kb.profile, parse_mode="HTML")
+        else:
+            await bot.send_message(message.from_user.id, "❌ Ошибка: Нет активного чата для отложения заказа.")
+
+    # Обработка отмены заказа
+    elif message.text == "❌ Отменить заказ!":
+        if chat_session:
+            await rq.delete_order(chat_session)
+            await rq.update_offer_status(chat_session.order_number, "failed", chat_session.admin_id)
+            await bot.send_message(chat_session.admin_id, "❌ Заказ отменён! Чат закрыт.", reply_markup= kb.inAdminPanel)
+
+            offers = await rq.get_offer_data(chat_session.order_number)
+            offer = offers[0]
+
+            products = await rq.get_products("callback", offer['product_callback'])
+            product = products[0]
+            await rq.add_balance(chat_session.user_id, product["price"])
+            await bot.send_message(chat_session.user_id, "❌ Ваш заказ был отменён, деньги были возвращены на ваш баланс в боте.\n\nЕсли у вас возникают какие-либо вопросы, пожалуйста, обратитесь в поддержку.", reply_markup= kb.inMain)
+        else:
+            await bot.send_message(message.from_user.id, "❌ Ошибка: Нет активного чата для отмены заказа.")
+    
+    #Обработка шаблонов для администратора
+    elif message.text == "☁️Приветствие" and chat_session.admin_id == message.from_user.id:
+        if chat_session:
+            if message.from_user.id == chat_session.admin_id:
+                await bot.send_message(chat_session.user_id, f"<b>🧑‍💻 Администратор:</b>\n\n{GREETING_MESSAGE}", parse_mode="HTML")
+                await bot.send_message(chat_session.admin_id, f"{GREETING_MESSAGE}", parse_mode="HTML")
+    
+    elif message.text == "☁️Код с почты (логин)" and chat_session.admin_id == message.from_user.id:
+        if chat_session:
+            if message.from_user.id == chat_session.admin_id:
+                await bot.send_message(chat_session.user_id, f"<b>🧑‍💻 Администратор:</b>\n\n{EMAIL_CODE_LOGIN}", parse_mode="HTML")
+                await bot.send_message(chat_session.admin_id, f"{EMAIL_CODE_LOGIN}", parse_mode="HTML")
+
+    elif message.text == "☁️Код с почты (смена региона)" and chat_session.admin_id == message.from_user.id:
+        if chat_session:
+            if message.from_user.id == chat_session.admin_id:
+                await bot.send_message(chat_session.user_id, f"<b>🧑‍💻 Администратор:</b>\n\n{EMAIL_CODE_REGION_CHANGE}", parse_mode="HTML")
+                await bot.send_message(chat_session.admin_id, f"{EMAIL_CODE_REGION_CHANGE}", parse_mode="HTML")
+    
+    elif message.text == "☁️Прощание + отзыв" and chat_session.admin_id == message.from_user.id:
+        if chat_session:
+            if message.from_user.id == chat_session.admin_id:
+                await bot.send_message(chat_session.user_id, f"<b>🧑‍💻 Администратор:</b>\n\n{FAREWELL_MESSAGE}", parse_mode="HTML")
+                await bot.send_message(chat_session.admin_id, f"{FAREWELL_MESSAGE}", parse_mode="HTML")
+
+    # Перессылка сообщений
+    else:
+        if chat_session:
+            if message.from_user.id == chat_session.user_id:
+                if message.photo:
+                    await bot.send_photo(chat_session.admin_id, message.photo[-1].file_id, caption=f"🛍 Покупатель:\n{message.caption or ''}</b>", reply_markup=rkb.offer, parse_mode="HTML")
+                elif message.sticker:
+                    await bot.send_sticker(chat_session.admin_id, message.sticker.file_id)
+                else:
+                    await bot.send_message(chat_session.admin_id, f"<b>🛍 Покупатель {message.from_user.first_name}:</b>\n\n{message.text}", reply_markup=rkb.offer, parse_mode="HTML")
+
+            elif message.from_user.id == chat_session.admin_id:
+                if message.photo:
+                    await bot.send_photo(chat_session.user_id, message.photo[-1].file_id, caption=f"<b>🧑‍💻 Администратор:</b>\n{message.caption or ''}")
+                elif message.sticker:
+                    await bot.send_sticker(chat_session.user_id, message.sticker.file_id)
+                else:
+                    await bot.send_message(chat_session.user_id, f"<b>🧑‍💻 Администратор:</b>\n\n{message.text}", parse_mode="HTML")
+
