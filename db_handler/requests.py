@@ -42,6 +42,12 @@ async def get_products(argument, option):
         result = await session.execute(stmt)
         return result.mappings().all()
 
+async def delete_products(argument, option):
+    async with async_session() as session:
+        result = await session.execute(
+            delete(Product).where(getattr(Product, argument) == option)
+        )
+        await session.commit()
 
 async def get_all_users():
     usersList = []
