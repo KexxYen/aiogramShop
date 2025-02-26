@@ -7,7 +7,7 @@ from typing import Optional, List
 from datetime import datetime, timedelta
 from pytz import timezone
 import uuid
-
+from decimal import Decimal
 
 """Пользователи табличка users"""
 async def add_user(tgId, tgUsername):
@@ -53,17 +53,6 @@ async def delete_products(argument, option):
         )
         await session.commit()
 
-async def get_all_users():
-    usersList = []
-    async with async_session() as session:
-        result = await session.execute(select(User))
-        users = result.scalars().all() 
-
-        for user in users:
-            usersList.append(f"ID: {user.id}, TG ID: {user.tg_id}, Username: {user.tg_username}, Registered At: {user.created_at}")
-            return new_user
-        return user
-
 async def get_user(argument, option):
 
     async with async_session() as session:
@@ -89,7 +78,6 @@ async def is_user(tgID):
 
 
 async def get_col_users():
-
     async with async_session() as session:
         result = await session.execute(select(func.count(User.id)))
         col = result.scalar()  
@@ -158,7 +146,7 @@ async def add_balance(tgID, sum):
     async with async_session() as session:
         user = await session.scalar(select(User).where(User.tg_id == tgID))
         if user:
-            user.balance += float(sum)
+            user.balance += Decimal(sum)
             session.add(user)
             await session.commit()
 
@@ -169,9 +157,6 @@ async def min_balance(tgID, sum):
             user.balance -= sum
             session.add(user)
             await session.commit()
-
-    
-
 
 
 """Товары табличка products"""

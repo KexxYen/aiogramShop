@@ -116,6 +116,7 @@ async def add_sum_on_balance(callback: CallbackQuery, state: FSMContext):
     data = await state.get_data()
     tgID = data.get('tg_id')
     summ = data.get('sum')
+    print(type(summ))
     await state.clear()
     await rq.add_balance(tgID, summ)
     await callback.message.edit_media(InputMediaPhoto(media=FSInputFile(adm), caption="Деньги успешно зачислены."),reply_markup=kb.inAdminPanel)

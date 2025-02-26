@@ -35,6 +35,7 @@ FAREWELL_MESSAGE = (
 load_dotenv()
 BOT_TOKEN = os.getenv('TOKEN_TEST')
 bot = Bot(token=BOT_TOKEN)
+load_dotenv()
 POSTGRESQL_URL = os.getenv('POSTGRESQL_URL')
 
 subscription_middleware = SubscriptionMiddleware(bot, ChannelID)

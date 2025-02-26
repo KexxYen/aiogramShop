@@ -1,3 +1,6 @@
+import sys
+import os
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from aiogram import F, Router
 from aiogram.filters import CommandStart, Command
 from aiogram.types import Message, FSInputFile, CallbackQuery, InputMediaPhoto
@@ -74,7 +77,7 @@ async def create_payment(user_id, amount):
         "type": "normal",
         "shop_id": SHOP_ID,
         "currency_in": "RUB",
-        "custom": str(user_id),
+        "custom": f"{str(user_id)}_{amount}",
         "payer_pays_commission": 1,
         "name": "Пополнение баланса",
         "ttl": 300
@@ -95,7 +98,6 @@ async def create_payment(user_id, amount):
 
 app = FastAPI()
 
-
 @app.post("/postback")
 async def postback_handler(
     Status: str = Form(...),      # Статус платежа (SUCCESS / FAIL)
@@ -103,26 +105,13 @@ async def postback_handler(
     OutSum: str = Form(...),      # Сумма платежа
     custom: str = Form(...),      # ID пользователя (мы передавали в custom)
 ):
-    """Обработчик postback от Paypalych"""
-
-    # Проверяем статус платежа
     if Status == "SUCCESS":
-        # 🟢 Оплата успешна — обновляем баланс пользователя
-        await rq.add_balance(int(custom), float(OutSum))
-
-        # 📩 Отправляем уведомление пользователю в Telegram
-        cfg.bot.send_message(chat_id=int(custom), text=f"✅ Ваш баланс пополнен на {OutSum}₽!")
-
+        user_id, suma = custom.split("_")
+        await rq.add_balance(int(user_id), str(suma))
+        await cfg.bot.send_message(chat_id=int(user_id), text=f"✅ Ваш баланс пополнен на {suma}₽!")
         return {"message": "OK"}
     
-    else:
-        # 🔴 Оплата не прошла
-        logging.warning(f"❌ Платёж {InvId} на сумму {OutSum}₽ не выполнен.")
-        return {"message": "Payment Failed"}
-
-
-
-
+    return {"message": "Payment Failed"}
 
 
 # async def profile(message: Message, state: FSMContext):
