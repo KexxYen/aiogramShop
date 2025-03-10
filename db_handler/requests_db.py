@@ -2,6 +2,7 @@ from db_handler.models import async_session
 from db_handler.models import User, Product, Admin, Payment, Offer, ChatSession
 from sqlalchemy import select, delete, update
 from sqlalchemy import func
+from sqlalchemy.sql import and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional, List
 from datetime import datetime, timedelta
@@ -237,17 +238,18 @@ async def get_payment_status(payment_id):
 
 
 
-
+# from sqlalchemy import func
 
 """Заказы табличка offers"""
 async def add_offer(user_id, product_callback, order_number, status="pending"):
     async with async_session() as session:
-
+        now = datetime.now(timezone('Europe/Moscow'))
         new_offer = Offer(
             tg_id=user_id,
             product_callback=product_callback,
             status=status,
             order_number=order_number,
+            last_click_at=func.now()
         )
 
         session.add(new_offer)
@@ -264,17 +266,37 @@ async def get_offers_pending():
         )
         offers = await session.execute(results)
         return offers.mappings().all()
-    
-async def get_offer_data(offer_num):
+
+async def get_user_offers_pending(tg_id):
     async with async_session() as session:
-        result = (
+        results = (
             select(
                 Offer.order_number, Offer.tg_id, Offer.product_callback, Offer.created_at
             )
-            .where(Offer.order_number == offer_num)
+            .where(and_(Offer.status == "pending", Offer.tg_id == tg_id))
+            .order_by(Offer.created_at)
         )
-        offers = await session.execute(result)
-        return offers.mappings().all()
+        offers = await session.execute(results)
+        return offers.mappings().all() if offers else None
+    
+async def get_offer_data(offer_num):
+    async with async_session() as session:
+        result = await session.execute(
+            select(
+                Offer.order_number, Offer.tg_id, Offer.product_callback, Offer.created_at, Offer.last_click_at
+            ).where(Offer.order_number == offer_num)
+        )
+        return result.mappings().first()
+
+async def update_last_click_time(order_num):
+    async with async_session() as session:
+        stmt = (
+            update(Offer)
+            .where(Offer.order_number == str(order_num))
+            .values(last_click_at=func.now())
+        )
+        await session.execute(stmt)
+        await session.commit()
 
 async def save_chat_session(admin_id, user_id, order_num):
     async with async_session() as session:
@@ -312,4 +334,11 @@ async def update_offer_status(order_number, new_status, admin_comlited=None):
                 await session.commit()
             else:
                 pass
+
+
+async def check_chat_session(offer_num):
+    async with async_session() as session:
+        stmt = select(ChatSession).where(ChatSession.order_number == offer_num)
+        result = await session.execute(stmt)
+        return result.scalar()
 

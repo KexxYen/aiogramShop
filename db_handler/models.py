@@ -17,8 +17,10 @@ async_session = sessionmaker(
     class_=AsyncSession,
     expire_on_commit=False
 )
+
 STATUS_ENUM = Enum("pending", "completed", "failed", name="status_enum")
 REWARD_TYPE_ENUM = Enum("balance", "product", "custom_reward", name="reward_type_enum")
+
 # Базовый класс
 class Base(AsyncAttrs, DeclarativeBase):
     pass
@@ -91,6 +93,7 @@ class Offer(Base):
     product_callback: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(Enum("pending", "completed", "cancelled", name="status_enum"), nullable=False)
     admin_tg_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("admin.tg_id"), nullable=True)
+    last_click_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=True)
     created_at: Mapped[str] = mapped_column(TIMESTAMP, server_default=func.now(), nullable=False)
     completed_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=True)
 

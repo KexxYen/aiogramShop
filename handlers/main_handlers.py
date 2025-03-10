@@ -1,10 +1,11 @@
 from aiogram import F, Router
-from aiogram.filters import CommandStart
+from aiogram.filters import CommandStart, Command
 from aiogram.types import Message, FSInputFile, CallbackQuery, InputMediaPhoto
 from aiogram.fsm.context import FSMContext
 import keyboards.inline_keyboards as kb
 from config import logoPath, support, subscription_middleware
 import db_handler.requests_db as rq
+from filters.is_admin import IsAdmin
 
 MainRouter = Router()
 
@@ -26,6 +27,22 @@ async def cmd_start(message: Message):
     await message.answer_photo(photo=FSInputFile(logoPath), caption="Добро пожаловать в Fortbucks - лучший магазин Fortnite!", reply_markup=kb.main)
     await rq.add_user(message.from_user.id, message.from_user.username)
 
+@MainRouter.message(Command("balance"), IsAdmin())
+async def check_balance(message: Message):
+    _, user_id = message.text.split(" ")
+    balance = await rq.get_balance(int(user_id))
+    await message.answer(text=f"Баланс пользователя: {balance}")
+
+@MainRouter.message(Command("mbalance"), IsAdmin())
+async def check_balance(message: Message):
+    _, user_id, amount = message.text.split(" ")
+    balance = await rq.get_balance(int(user_id))
+    if int(balance) < int(amount):
+        await message.answer(text=f"На счету {balance} нельзя отнять {amount}")
+        return
+    
+    await rq.min_balance(int(user_id), int(amount))
+    await message.answer(text=f"С баланса пользователя вычтено {amount}\nТекущий баланс пользователя: {await rq.get_balance(int(user_id))}")
 
 @MainRouter.callback_query(F.data == "back")
 async def shop(callback: CallbackQuery, state: FSMContext):

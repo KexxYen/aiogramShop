@@ -25,6 +25,14 @@ inMain = InlineKeyboardMarkup(inline_keyboard=[
 
 ])
 
+profile = InlineKeyboardMarkup(inline_keyboard=[
+    [
+          InlineKeyboardButton(text="В профиль", callback_data= "profile")
+    ],
+    [
+          InlineKeyboardButton(text="В главное меню", callback_data= "back")
+    ]
+])
 notSubscribed = InlineKeyboardMarkup(
     inline_keyboard=[
         [
@@ -48,14 +56,30 @@ contacts = InlineKeyboardMarkup(inline_keyboard=[
     ]
 ])
 
-profile = InlineKeyboardMarkup(inline_keyboard=[
-    [
-          InlineKeyboardButton(text="💸 Пополнить баланс", callback_data="balance")
-    ],
-    [
-          InlineKeyboardButton(text= "🔙 Назад", callback_data= "back")
-    ]
-])
+async def create_profile_keyboard(user_id):
+    builder = InlineKeyboardBuilder()
+    builder.button(text="💸 Пополнить баланс", callback_data="balance")
+
+    orders = await rq.get_user_offers_pending(user_id)
+    orders_count = len(orders) if orders else 0
+
+    if orders_count > 0:
+        builder.button(text=f"Заказы в обработке ({orders_count})", callback_data=f"offers_pending")
+
+    builder.button(text="🔙 Назад", callback_data="back")
+    return builder.adjust(1).as_markup()
+
+async def UserOffersBuilderKeyboards(user_id):
+    list = await rq.get_user_offers_pending(user_id)
+    keyboard = InlineKeyboardBuilder()
+    for l in list:
+        keyboard.add(InlineKeyboardButton(
+            text=f"№{l['order_number']}",
+            callback_data=f"offers_in_pending:{l['order_number']}"
+        ))
+    keyboard.add(InlineKeyboardButton(text="🔙 Назад", callback_data="back"))
+    return keyboard.adjust(1).as_markup()
+
 
 payment_methods =  InlineKeyboardMarkup(inline_keyboard=[
     [
@@ -201,6 +225,7 @@ start_offer = InlineKeyboardMarkup(inline_keyboard=[
 
 
 """Магазин/покупка"""
+
 shop = InlineKeyboardMarkup(inline_keyboard=[
     [
           InlineKeyboardButton(text="🎮 Fortnite", callback_data= "fortnite")
@@ -210,10 +235,22 @@ shop = InlineKeyboardMarkup(inline_keyboard=[
     ]
 ])
 
+shop_vbucks_presents = InlineKeyboardMarkup(inline_keyboard=[
+    [
+          InlineKeyboardButton(text="Выбрать кол-во В-баксов", callback_data= "amountvucks")
+    ],
+    [
+          InlineKeyboardButton(text= "🔙 Назад", callback_data= "back")
+    ]
+])
+
 shopFortnite = InlineKeyboardMarkup(inline_keyboard=[
     [
-          InlineKeyboardButton(text="💎 В-баксы", callback_data= "product:vbucks"), 
+          InlineKeyboardButton(text="💎 В-баксы", callback_data= "product:vbucks"),
           InlineKeyboardButton(text="🎁 Наборы", callback_data= "product:bundles")
+    ],
+    [
+          InlineKeyboardButton(text= "⭐️ В-баксы подарком", callback_data= "presentsvbucks")
     ],
     [
           InlineKeyboardButton(text= "🔙 Назад", callback_data= "back")
@@ -263,7 +300,7 @@ async def BulderKeyboards(list, callback_back, callback_product, adjust):
     keyboard.add(InlineKeyboardButton(text="🔙 Назад", callback_data=callback_back))
     return keyboard.adjust(adjust).as_markup()
 
-async def OffersBuilderKeyboards(list, callback_back, callback_buttons, adjust):
+async def OffersBuilderKeyboards(list, callback_back, callback_buttons, adjust=1):
     keyboard = InlineKeyboardBuilder()
     for l in list:
         user = await rq.get_user("tg_id", l["tg_id"])

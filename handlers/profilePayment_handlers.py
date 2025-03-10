@@ -8,6 +8,9 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.fsm.state import StatesGroup, State
 from aiogram.fsm.context import FSMContext
 import keyboards.inline_keyboards as kb
+from datetime import datetime, timedelta, timezone
+import pytz 
+
 import config as cfg
 import db_handler.requests_db as rq
 import random
@@ -27,15 +30,56 @@ class Balance(StatesGroup):
 @ProfileRouter.callback_query(F.data == "profile")
 async def profile(callback: CallbackQuery):
     await callback.answer()
-    balance = await rq.get_balance(callback.from_user.id)
+    user_id = callback.from_user.id
+    balance = await rq.get_balance(user_id)
+
     await callback.message.edit_media(
         InputMediaPhoto(media=FSInputFile(cfg.profile), caption = (
                                             f"👋 Добро пожаловать в ваш личный кабинет, {callback.from_user.first_name}!\n\n"
-                                            f"🆔 <b>Ваш ID:</b> <code>{callback.from_user.id}</code>\n"
+                                            f"🆔 <b>Ваш ID:</b> <code>{user_id}</code>\n"
                                             f"💰 <b>Ваш баланс:</b> {balance} ₽\n"), 
                                             parse_mode="HTML"),
-                                            reply_markup=kb.profile
+                                            reply_markup=await kb.create_profile_keyboard(user_id)
     )
+
+@ProfileRouter.callback_query(F.data == "offers_pending")
+async def get_user_offers(callback: CallbackQuery):
+    await callback.message.edit_media(
+        InputMediaPhoto(media=FSInputFile(cfg.balance), caption=f"Ваши заказы в очереди. Нажмите на заказ, если вы на связи и готовы приступить к его выполнению\n\n🕒 Время работы — 11:00 - 00:00 МСК"),
+        reply_markup=await kb.UserOffersBuilderKeyboards(callback.from_user.id))
+
+@ProfileRouter.callback_query(F.data.startswith("offers_in_pending"))
+async def get_user_offer(callback: CallbackQuery):
+    _, order_num = callback.data.split(":")
+    
+    order = await rq.get_offer_data(order_num)
+    if not order:
+        await callback.answer("Ошибка: заказ не найден!", show_alert=True)
+        return
+
+    moscow_tz = pytz.timezone('Europe/Moscow')
+    now = datetime.now(moscow_tz)
+    print(now)
+
+    if order.last_click_at:
+        last_click_time = order.last_click_at.replace(tzinfo=timezone(timedelta(hours=3)))
+        print(f"Текущее время: {now}")
+        print(f"Время последнего клика: {last_click_time}")
+        print(f"Разница во времени: {(now - last_click_time).total_seconds()} секунд")
+        if now - last_click_time < timedelta(minutes=10):
+            await callback.answer("Вы уже нажимали недавно. Подождите 10 минут!", show_alert=True)
+            return
+
+    await rq.update_last_click_time(order_num)
+
+    admins = await rq.get_adminsIDS()
+    for admin in admins:
+        await cfg.bot.send_message(
+            chat_id=admin,
+            text=f"📢 Пользователь @{callback.from_user.username} ({callback.from_user.id}) готов к выполнению №{order_num}!"
+        )
+
+    await callback.answer("Администратор уведомлен!", show_alert=True)
 
 @ProfileRouter.callback_query(F.data == "balance")
 async def profile(callback: CallbackQuery, state: FSMContext):
@@ -56,8 +100,9 @@ async def profile(message: Message, state: FSMContext):
 
     payment = await create_payment(user_id, amount)
 
-    if amount.isdigit() and 10 < int(amount) < 20000 :
-
+    if amount.isdigit() and 10 <= int(amount) < 20000 :
+        await state.update_data(amount=amount)
+        
         payment_methods =  InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="💸 СБП", url=payment["payment_url"])],
             [InlineKeyboardButton(text="💸 Переводом на карту", callback_data="transfer_to_card")],
@@ -65,6 +110,13 @@ async def profile(message: Message, state: FSMContext):
             ])
 
         await message.answer_photo(photo=FSInputFile(cfg.balance), caption=f"Счет на {amount} рублей создан, выберите удобный вам способ оплаты!", reply_markup=payment_methods)
+    
+    else:
+        await message.answer(
+            text="<b>❗Сообщение должно содержать только положительные цифры и сумма должна быть от 10₽ до 20 000₽❗</b>",
+            reply_markup=kb.inMain, parse_mode= "HTML"
+        )
+
 
 # 📌 Функция для создания платежа
 async def create_payment(user_id, amount):
@@ -108,157 +160,156 @@ async def postback_handler(
     if Status == "SUCCESS":
         user_id, suma = custom.split("_")
         await rq.add_balance(int(user_id), str(suma))
-        await cfg.bot.send_message(chat_id=int(user_id), text=f"✅ Ваш баланс пополнен на {suma}₽!")
+        await rq.add_payment(user_id, suma, f"Paypalych-{InvId}", "completed")
+        await cfg.bot.send_message(chat_id=int(user_id), text=f"✅ Ваш баланс пополнен на {suma}₽!", reply_markup=kb.inMain)
         return {"message": "OK"}
     
     return {"message": "Payment Failed"}
 
+@ProfileRouter.callback_query(F.data == "transfer_to_card")
+async def transfer_to_card(callback: CallbackQuery, state: FSMContext):
+    data = await state.get_data()
+    amount = data.get("amount")
+    card = random.choice(cfg.payment)
 
-# async def profile(message: Message, state: FSMContext):
-#     amount = message.text
-#     if amount.isdigit() and 10 < int(amount) < 20000 :
-#         card = random.choice(cfg.payment)
+    await state.update_data(sum=amount, bank=card['bank'])
+    await state.set_state(Balance.payment_done)
 
-#         await state.update_data(user_id=message.from_user.id, sum=amount, bank=card['bank'])
-#         await state.set_state(Balance.payment_done)
-
-#         await message.answer_photo(
-#         photo=FSInputFile(cfg.balance),
-#         caption=(
-#             f"✨ <b>Переведите {amount} рублей на карту: ✨</b>\n\n"
-#             f"💳 <b>Номер карты:</b> <code>{card['card']}</code>\n"
-#             f"👤 <b>Получатель:</b> {card['card_name']}\n"
-#             f"🏦 <b>Банк:</b> {card['bank']}\n\n"
-#             f"❗️ <b>Важно: В комментарии к переводу ничего не пишите.</b>\n\n"
-#             f"✅ <b>После оплаты нажмите кнопку «Я отправил перевод».</b>"
-#         ),
-#     parse_mode="HTML",
-#     reply_markup=kb.paymentDone
-# )
-#     else:
-#         await message.answer(
-#             text="<b>❗Сообщение должно содержать только положительные цифры и сумма должна быть от 10₽ до 20 000₽❗</b>",
-#             reply_markup=kb.inMain, parse_mode= "HTML"
-#         )
+    await callback.message.answer_photo(
+    photo=FSInputFile(cfg.balance),
+    caption=(
+            f"✨ <b>Переведите {amount} рублей на карту: ✨</b>\n\n"
+            f"💳 <b>Номер карты:</b> <code>{card['card']}</code>\n"
+            f"👤 <b>Получатель:</b> {card['card_name']}\n"
+            f"🏦 <b>Банк:</b> {card['bank']}\n\n"
+            f"❗️ <b>Важно: В комментарии к переводу ничего не пишите.</b>\n\n"
+            f"✅ <b>После оплаты нажмите кнопку «Я отправил перевод».</b>"
+        ),
+    parse_mode="HTML",
+    reply_markup=kb.paymentDone
+    )
 
 
-# @ProfileRouter.callback_query(F.data == "paymentDone")
-# async def paymentDone(callback: CallbackQuery, state: FSMContext):
-#     await state.set_state(Balance.wait_receipt)
-#     await callback.message.edit_media(
-#         InputMediaPhoto(
-#             media=FSInputFile(cfg.balance),
-#             caption=(
-#                 "📄 Пожалуйста, отправьте в бота <u>чек об оплате</u> в формате файла (PDF) для подтверждения перевода.\n\n"
-#                 "❌ <b>Обратите внимание: отправка скриншотов не принимается!</b>\n\n"
-#                 "<a href='https://telegra.ph/Kak-otpravit-chek-ob-oplate-02-21'>Как отправить чек в формате PDF?</a>"
-#             ),
-#             parse_mode="HTML"
-#         ),
-#         reply_markup=kb.inMain
-#     )
+@ProfileRouter.callback_query(F.data == "paymentDone")
+async def paymentDone(callback: CallbackQuery, state: FSMContext):
+    await state.set_state(Balance.wait_receipt)
+    await callback.message.edit_media(
+        InputMediaPhoto(
+            media=FSInputFile(cfg.balance),
+            caption=(
+                "📄 Пожалуйста, отправьте в бота <u>чек об оплате</u> в формате файла (PDF) для подтверждения перевода.\n\n"
+                "❌ <b>Обратите внимание: отправка скриншотов не принимается!</b>\n\n"
+                "<a href='https://telegra.ph/Kak-otpravit-chek-ob-oplate-02-21'>Как отправить чек в формате PDF?</a>"
+            ),
+            parse_mode="HTML"
+        ),
+        reply_markup=kb.inMain
+    )
 
 
 
-# @ProfileRouter.message(Balance.wait_receipt)
-# async def profile(message: Message, state: FSMContext):
-#     if not message.document:
-#         await message.answer(
-#             text=("Пожалуйста, отправьте чек в формате PDF.\n\n"
-#                   "<a href='https://telegra.ph/Kak-otpravit-chek-ob-oplate-02-21'>Как отправить чек в формате PDF?</a>"), 
-#             reply_markup=kb.inMain, parse_mode="HTML"
-#         )
-#         return
+@ProfileRouter.message(Balance.wait_receipt)
+async def profile(message: Message, state: FSMContext):
+    data = await state.get_data()
+    user_id = data.get('user_id')
+    print(user_id)
+    if not message.document:
+        await message.answer(
+            text=("Пожалуйста, отправьте чек в формате PDF.\n\n"
+                  "<a href='https://telegra.ph/Kak-otpravit-chek-ob-oplate-02-21'>Как отправить чек в формате PDF?</a>"), 
+            reply_markup=kb.inMain, parse_mode="HTML"
+        )
+        return
 
-#     data = await state.get_data()
-#     user_id = data.get('user_id')
-#     amount = data.get('sum')
-#     bank = data.get('bank')
-#     user_username = message.from_user.username or 'Не указан'
-#     admins = await rq.get_adminsIDS()
-#     payment_id = await rq.add_payment(tg_id=int(user_id), amount=float(amount), recipient_bank=bank)
+    data = await state.get_data()
+    user_id = data.get('user_id')
+    amount = data.get('sum')
+    bank = data.get('bank')
+    user_username = message.from_user.username or 'Не указан'
+    admins = await rq.get_adminsIDS()
+    payment_id = await rq.add_payment(tg_id=int(user_id), amount=float(amount), recipient_bank=bank)
 
-#     await message.answer(
-#         text=(
-#             "<b>✅ Отлично! Твоя заявка на пополнение баланса отправлена администраторам.</b>\n"
-#             "Как только администратор подтвердит перевод, средства будут зачислены на ваш баланс!💰\n\n"
-#             "🕒 Время работы — <b>11:00 - 00:00 МСК</b>"
-#         ), parse_mode= "HTML", reply_markup= kb.inMain
-#     )
+    await message.answer(
+        text=(
+            "<b>✅ Отлично! Твоя заявка на пополнение баланса отправлена администраторам.</b>\n"
+            "Как только администратор подтвердит перевод, средства будут зачислены на ваш баланс!💰\n\n"
+            "🕒 Время работы — <b>11:00 - 00:00 МСК</b>"
+        ), parse_mode= "HTML", reply_markup= kb.inMain
+    )
 
-#     file_id = message.document.file_id
+    file_id = message.document.file_id
 
-#     for admin in admins:
-#         print(admin)
-#         keyboard = InlineKeyboardMarkup(inline_keyboard=[
-#             [InlineKeyboardButton(text="Перевод пришел", callback_data=f"confirm_payment:{user_id}:{amount}:{payment_id}")],
-#             [InlineKeyboardButton(text="Перевод не пришел", callback_data=f"reject_payment:{user_id}:{amount}:{payment_id}")]
-#         ])
+    for admin in admins:
+        print(admin)
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="Перевод пришел", callback_data=f"confirm_payment:{user_id}:{amount}:{payment_id}")],
+            [InlineKeyboardButton(text="Перевод не пришел", callback_data=f"reject_payment:{user_id}:{amount}:{payment_id}")]
+        ])
 
-#         sent_message = await message.bot.send_document(
-#             chat_id=admin,
-#             document=file_id,
-#             caption=(
-#                 f"<b>💰 Новый запрос на пополнение баланса:</b>\n\n"
-#                 f"<b>Пользователь:</b> @{user_username} (ID: <b>{user_id}</b>)\n"
-#                 f"<b>Банк:</b> {bank}\n"
-#                 f"<b>Сумма:</b> {amount} рублей\n\n"
-#                 "Подтвердите перевод, если средства поступили."
-#             ),
-#             reply_markup=keyboard, parse_mode="HTML"
-#         )
-#     await state.clear()
-
-
-# @ProfileRouter.callback_query(F.data.startswith("confirm_payment"))
-# async def confirm_payment(callback: CallbackQuery):
-#     _, user_id, amount, paymemt_id = callback.data.split(':')
-#     user_id = int(user_id)
-#     amount = int(amount)
-#     paymemt_id = int(paymemt_id)
-#     if await rq.get_payment_status(paymemt_id) == "pending":
-#         await rq.update_payment_status(paymemt_id, "completed")
-#         await rq.add_balance(user_id, amount)
-#         balance = await rq.get_balance(user_id)
-#         await callback.bot.send_message(
-#             chat_id=user_id,
-#             text=(
-#                 f"✅ Средства в размере {amount} рублей зачислены на ваш баланс.\n"
-#                 f"<b>💰 Ваш баланс: {balance} ₽</b>\n\n"
-#                 "Спасибо за пополнение! 💳"
-
-#             ), reply_markup=kb.inMain,parse_mode="HTML"
-#         )
-#         await callback.bot.send_message(chat_id=callback.from_user.id, text="✅ Оплата подтверждена, пользователь уведомлен.",reply_markup=kb.inMain)
-#         await callback.answer()
-#         return
-#     else:
-#         status = await rq.get_payment_status(paymemt_id)
-#         await callback.bot.send_message(chat_id=callback.from_user.id, text=f"Статус заказа: {status}, он больше не требудет подтверждений",reply_markup=kb.inMain)
-#         await callback.answer()
+        sent_message = await message.bot.send_document(
+            chat_id=admin,
+            document=file_id,
+            caption=(
+                f"<b>💰 Новый запрос на пополнение баланса:</b>\n\n"
+                f"<b>Пользователь:</b> @{user_username} (ID: <b>{user_id}</b>)\n"
+                f"<b>Банк:</b> {bank}\n"
+                f"<b>Сумма:</b> {amount} рублей\n\n"
+                "Подтвердите перевод, если средства поступили."
+            ),
+            reply_markup=keyboard, parse_mode="HTML"
+        )
+    await state.clear()
 
 
-# @ProfileRouter.callback_query(F.data.startswith("reject_payment"))
-# async def reject_payment(callback: CallbackQuery):
-#     await callback.answer()
-#     _, user_id, amount, paymemt_id = callback.data.split(':')
-#     user_id = int(user_id)
-#     amount = int(amount)
-#     paymemt_id = int(paymemt_id)
-#     if await rq.get_payment_status(paymemt_id) == "pending":
-#         await rq.update_payment_status(paymemt_id, "confirmed")
-#         await callback.answer()
-#         await rq.update_payment_status(paymemt_id, "failed")
-#         await callback.bot.send_message(
-#             chat_id=user_id,
-#             text=(
-#                 f"❌ Ваш запрос на пополнение баланса на сумму {amount} рублей отклонен.\n"
-#                 "Пожалуйста, напишите в поддержу."
-#             ), reply_markup=kb.inMain
-#         )
-#         await callback.bot.send_message(chat_id=callback.from_user.id, text=" ❌ Отказ оформлен, пользователь уведомлен.", reply_markup=kb.inMain)
-#         return
-#     else:
-#         await callback.answer()
-#         status = await rq.get_payment_status(paymemt_id)
-#         await callback.bot.send_message(chat_id=callback.from_user.id, text=f"Статус заказа: {status}, он больше не требудет подтверждений",reply_markup=kb.inMain)
+@ProfileRouter.callback_query(F.data.startswith("confirm_payment"))
+async def confirm_payment(callback: CallbackQuery):
+    _, user_id, amount, paymemt_id = callback.data.split(':')
+    user_id = int(user_id)
+    amount = int(amount)
+    paymemt_id = int(paymemt_id)
+    if await rq.get_payment_status(paymemt_id) == "pending":
+        await rq.update_payment_status(paymemt_id, "completed")
+        await rq.add_balance(user_id, amount)
+        balance = await rq.get_balance(user_id)
+        await callback.bot.send_message(
+            chat_id=user_id,
+            text=(
+                f"<b>✅ Баланс пополнен на {amount} рублей</b>\n"
+                f"<b>💰 Ваш баланс: {balance} ₽</b>\n\n"
+                "Спасибо за пополнение! 💳"
+
+            ), reply_markup=kb.inMain,parse_mode="HTML"
+        )
+        await callback.bot.send_message(chat_id=callback.from_user.id, text="✅ Оплата подтверждена, пользователь уведомлен.",reply_markup=kb.inMain)
+        await callback.answer()
+        return
+    else:
+        status = await rq.get_payment_status(paymemt_id)
+        await callback.bot.send_message(chat_id=callback.from_user.id, text=f"Статус заказа: {status}, он больше не требудет подтверждений",reply_markup=kb.inMain)
+        await callback.answer()
+
+
+@ProfileRouter.callback_query(F.data.startswith("reject_payment"))
+async def reject_payment(callback: CallbackQuery):
+    await callback.answer()
+    _, user_id, amount, paymemt_id = callback.data.split(':')
+    user_id = int(user_id)
+    amount = int(amount)
+    paymemt_id = int(paymemt_id)
+    if await rq.get_payment_status(paymemt_id) == "pending":
+        await rq.update_payment_status(paymemt_id, "confirmed")
+        await callback.answer()
+        await rq.update_payment_status(paymemt_id, "failed")
+        await callback.bot.send_message(
+            chat_id=user_id,
+            text=(
+                f"❌ Ваш запрос на пополнение баланса на сумму {amount} рублей отклонен.\n"
+                "Пожалуйста, напишите в поддержу."
+            ), reply_markup=kb.inMain
+        )
+        await callback.bot.send_message(chat_id=callback.from_user.id, text=" ❌ Отказ оформлен, пользователь уведомлен.", reply_markup=kb.inMain)
+        return
+    else:
+        await callback.answer()
+        status = await rq.get_payment_status(paymemt_id)
+        await callback.bot.send_message(chat_id=callback.from_user.id, text=f"Статус заказа: {status}, он больше не требудет подтверждений",reply_markup=kb.inMain)

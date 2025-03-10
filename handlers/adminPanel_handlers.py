@@ -5,7 +5,7 @@ from aiogram.fsm.state import StatesGroup, State
 from aiogram.fsm.context import FSMContext
 import keyboards.inline_keyboards as kb
 import keyboards.reply_keyboards as rkb
-from config import adm, bot, GREETING_MESSAGE, EMAIL_CODE_LOGIN, EMAIL_CODE_REGION_CHANGE, FAREWELL_MESSAGE
+from config import adm, bot, GREETING_MESSAGE, EMAIL_CODE_LOGIN, EMAIL_CODE_REGION_CHANGE, FAREWELL_MESSAGE, VBUCKS_WELL
 from filters.is_admin import IsAdmin
 import db_handler.requests_db as rq
 import filters.utils as ut
@@ -46,7 +46,7 @@ async def show_statistics(callback: CallbackQuery):
                 f"🕒 Новых пользователей за 1 час: {new_users['last_1_hour']}",
                 f"⏰ Новых пользователей за 6 часов: {new_users['last_6_hours']}",
                 f"🕰️ Новых пользователей за 24 часа: {new_users['last_24_hours']}",
-                f"🕰️ Новых пользователей за 3 дня: {new_users['last_3days']}",
+                f"🕰️ Новых пользователей за 3 дня: {new_users['last_3_days']}",
                 f"📅 Новых пользователей за 7 дней: {new_users['last_7_days']}",
                 f"📅 Новых пользователей за 30 дней: {new_users['last_30_days']}",
                 
@@ -110,7 +110,7 @@ async def sum_for_add(message: Message, state: FSMContext):
     else:
         await message.answer("Некорректное значение суммы. Введите положительное число.")
 
-@AdminPanelRouter.callback_query(F.data == "add")
+@AdminPanelRouter.callback_query(F.data == "add", IsAdmin())
 async def add_sum_on_balance(callback: CallbackQuery, state: FSMContext):
     await callback.answer()
     data = await state.get_data()
@@ -133,17 +133,17 @@ class AddProduct(StatesGroup):
     wait_photo = State()
     wait_price = State()
 
-@AdminPanelRouter.callback_query(F.data == "editproduct")
+@AdminPanelRouter.callback_query(F.data == "editproduct", IsAdmin())
 async def edit_product(callback: CallbackQuery):
     await callback.answer()
     await callback.message.edit_media(InputMediaPhoto(media=FSInputFile(adm), caption="Выберите действие: "), reply_markup=kb.adm_edit_product)
 
-@AdminPanelRouter.callback_query(F.data == "add_product")
+@AdminPanelRouter.callback_query(F.data == "add_product", IsAdmin())
 async def add_product(callback: CallbackQuery):
     await callback.answer()
     await callback.message.edit_media(InputMediaPhoto(media=FSInputFile(adm), caption="Выберите категорию товара: "), reply_markup= kb.vbucksvsbundles)
 
-@AdminPanelRouter.callback_query(F.data.startswith("addproduct"))
+@AdminPanelRouter.callback_query(F.data.startswith("addproduct"), IsAdmin())
 async def add_vbucks(callback: CallbackQuery, state: FSMContext):
     await callback.answer()
 
@@ -212,7 +212,7 @@ async def add_vbucks(message: Message, state: FSMContext):
     reply_markup=kb.adm_add_or_no
 )
     
-@AdminPanelRouter.callback_query(F.data == "addProduct")
+@AdminPanelRouter.callback_query(F.data == "addProduct", IsAdmin())
 async def add_vbucks(callback: CallbackQuery, state: FSMContext):
 
     data = await state.get_data()
@@ -245,7 +245,7 @@ async def add_vbucks(callback: CallbackQuery, state: FSMContext):
 
 
 """Удаление продуктов"""
-@AdminPanelRouter.callback_query(F.data == "delete_product")
+@AdminPanelRouter.callback_query(F.data == "delete_product", IsAdmin())
 async def delete_product(callback: CallbackQuery):
     await callback.answer()
     await callback.message.edit_media(
@@ -253,7 +253,7 @@ async def delete_product(callback: CallbackQuery):
         reply_markup=kb.deletecategory
     )
 
-@AdminPanelRouter.callback_query(F.data.startswith("deleteproduct"))
+@AdminPanelRouter.callback_query(F.data.startswith("deleteproduct"), IsAdmin())
 async def delete_product(callback: CallbackQuery, state: FSMContext):
     await callback.answer()
     _, category = callback.data.split(":")
@@ -266,7 +266,7 @@ async def delete_product(callback: CallbackQuery, state: FSMContext):
         reply_markup=await kb.BulderKeyboards(product_list, "delete_product", "delcallback", 1)
     )
 
-@AdminPanelRouter.callback_query(F.data.startswith("delcallback"))
+@AdminPanelRouter.callback_query(F.data.startswith("delcallback"), IsAdmin())
 async def delete_product(callback: CallbackQuery, state: FSMContext):
     await callback.answer()
     _, product_callback = callback.data.split(":")
@@ -285,7 +285,7 @@ async def delete_product(callback: CallbackQuery, state: FSMContext):
         reply_markup= kb.delete
         )
 
-@AdminPanelRouter.callback_query(F.data == "readyfordel")
+@AdminPanelRouter.callback_query(F.data == "readyfordel", IsAdmin())
 async def delete_product(callback: CallbackQuery, state: FSMContext):
     await callback.answer()
     data = await state.get_data()
@@ -314,7 +314,7 @@ async def delete_product(callback: CallbackQuery, state: FSMContext):
 class ListReplace(StatesGroup):
     wait_photo = State()
 
-@AdminPanelRouter.callback_query(F.data == "editlist")
+@AdminPanelRouter.callback_query(F.data == "editlist", IsAdmin())
 async def edit_list(callback: CallbackQuery):
     await callback.answer()
     await callback.message.edit_media(
@@ -322,7 +322,7 @@ async def edit_list(callback: CallbackQuery):
         reply_markup=kb.replacecategory
     )
 
-@AdminPanelRouter.callback_query(F.data.startswith("listreplace"))
+@AdminPanelRouter.callback_query(F.data.startswith("listreplace"), IsAdmin())
 async def replace_list_image(callback: CallbackQuery, state: FSMContext):
     await callback.answer()
     _, list_callback = callback.data.split(":")
@@ -344,7 +344,7 @@ async def process_new_image(message: Message, state: FSMContext):
     await state.update_data(image_url=image_file_id)
     await message.answer_photo(photo=image_file_id, caption="Подтвердите замену изображения:", reply_markup=kb.replaceready)
 
-@AdminPanelRouter.callback_query(F.data == "replaceready")
+@AdminPanelRouter.callback_query(F.data == "replaceready", IsAdmin())
 async def confirm_image_replacement(callback: CallbackQuery, state: FSMContext):
     data = await state.get_data()
     image_file_id = data.get("image_url")
@@ -364,7 +364,7 @@ async def confirm_image_replacement(callback: CallbackQuery, state: FSMContext):
 
 
 """Заказы"""
-@AdminPanelRouter.callback_query(F.data == "orderspending")
+@AdminPanelRouter.callback_query(F.data == "orderspending", IsAdmin())
 async def get_offers_pending(callback: CallbackQuery):
     offers = await rq.get_offers_pending()
     
@@ -373,24 +373,29 @@ async def get_offers_pending(callback: CallbackQuery):
         reply_markup= await kb.OffersBuilderKeyboards(offers, "admin_panel", "offer_num",  1)
     )
 
-@AdminPanelRouter.callback_query(F.data.startswith("offer_num"))
+@AdminPanelRouter.callback_query(F.data.startswith("offer_num"), IsAdmin())
 async def get_offers_pending(callback: CallbackQuery, state: FSMContext):
     await callback.answer()
     _, offer_num = callback.data.split(":")
 
-    offers = await rq.get_offer_data(offer_num)
-    offer = offers[0]
+    offer = await rq.get_offer_data(offer_num)
     offer_user_id = offer["tg_id"]
-
-    products = await rq.get_products("callback", offer["product_callback"])
-    product = products[0]
+    if offer["product_callback"].startswith("VbucksPresent"):
+        
+        price = int(offer["product_callback"][len("VbucksPresent"):]) / 100 * VBUCKS_WELL
+        name = f"Вбаксы подарком {offer["product_callback"][len("VbucksPresent"):]}"
+    else:
+        products = await rq.get_products("callback", offer["product_callback"])
+        product = products[0]
+        name = product['name']
+        price = product['price']
 
     users = await rq.get_user("tg_id", offer_user_id)
     await callback.message.edit_media(
         InputMediaPhoto(media=FSInputFile(adm), caption=(
                                 f"<b>Заказ №{offer_num}</b> \n\n"
                                 f"<b>Покупатель:</b> @{users['tg_username']} (id: {offer_user_id})\n"
-                                f"<b>Товар:</b> {product['name']} — {product['price']}₽\n\n"
+                                f"<b>Товар:</b> {name} — {price}₽\n\n"
                                 f"<b>Нажмите «Начать чат», чтобы начать выполнение</b>"
 
                                     ), parse_mode= "HTML"
@@ -398,15 +403,19 @@ async def get_offers_pending(callback: CallbackQuery, state: FSMContext):
         reply_markup= kb.start_offer
     )
 
-    await state.update_data(user_id=offer_user_id, offer_num=offer_num, product_name=product['name'])
+    await state.update_data(user_id=offer_user_id, offer_num=offer_num)
 
 
-@AdminPanelRouter.callback_query(F.data == "start_chat")
+@AdminPanelRouter.callback_query(F.data == "start_chat", IsAdmin())
 async def start_chat(callback: CallbackQuery, state: FSMContext):
     data = await state.get_data()
     offer_user_id = data.get("user_id")
     offer_num = data.get("offer_num")
-
+    existing_session = await rq.check_chat_session(offer_num)
+    if existing_session:
+        await callback.answer("Чат с этим заказом уже активирован!", show_alert=True)
+        return
+    
     await rq.save_chat_session(admin_id=callback.from_user.id, user_id=offer_user_id, order_num=offer_num)
     await bot.send_message(offer_user_id, f"Заказ №{offer_num} готов к выполнению. К вам подкючился администратор, вы можете общаться.")
     await callback.message.answer("Чат с покупателем активирован!", reply_markup=rkb.offer)
@@ -441,8 +450,7 @@ async def forward_messages(message: Message):
             await rq.update_offer_status(chat_session.order_number, "failed", chat_session.admin_id)
             await bot.send_message(chat_session.admin_id, "❌ Заказ отменён! Чат закрыт.", reply_markup= kb.inAdminPanel)
 
-            offers = await rq.get_offer_data(chat_session.order_number)
-            offer = offers[0]
+            offer = await rq.get_offer_data(chat_session.order_number)
 
             products = await rq.get_products("callback", offer['product_callback'])
             product = products[0]
