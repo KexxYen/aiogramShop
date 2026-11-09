@@ -10,5 +10,5 @@ vbucksvsbundles = ReplyKeyboardMarkup(
 offer = ReplyKeyboardMarkup(
     keyboard=[
         [KeyboardButton(text="✅ Завершить заказ"), KeyboardButton(text="⏳ Отложить заказ!"), KeyboardButton(text="❌ Отменить заказ!")],
-        [KeyboardButton(text="☁️Приветствие"), KeyboardButton(text="☁️Код с почты (логин)"), KeyboardButton(text="☁️Код с почты (смена региона)"),KeyboardButton(text="☁️Прощание + отзыв")],
+        [KeyboardButton(text="☁️Приветствие"), KeyboardButton(text="☁️Прощание + отзыв")],
         ], resize_keyboard=True)

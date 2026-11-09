@@ -1,7 +1,6 @@
 from aiogram import BaseMiddleware
 from aiogram.types import Message, CallbackQuery
 from aiogram.exceptions import TelegramBadRequest
-import keyboards.inline_keyboards as kb
 
 
 class SubscriptionMiddleware(BaseMiddleware):
@@ -25,6 +24,8 @@ class SubscriptionMiddleware(BaseMiddleware):
             user_id = event.from_user.id
 
         if user_id and not await self.is_subscribed(user_id):
+            import keyboards.inline_keyboards as kb
+
             if isinstance(event, Message):
                 await event.answer(
                     "Чтобы пользоваться ботом, нужно подписаться на наш канал!",

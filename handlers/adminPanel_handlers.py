@@ -5,7 +5,7 @@ from aiogram.fsm.state import StatesGroup, State
 from aiogram.fsm.context import FSMContext
 import keyboards.inline_keyboards as kb
 import keyboards.reply_keyboards as rkb
-from config import adm, bot, GREETING_MESSAGE, EMAIL_CODE_LOGIN, EMAIL_CODE_REGION_CHANGE, FAREWELL_MESSAGE, VBUCKS_WELL
+from config import adm, bot, GREETING_MESSAGE, FAREWELL_MESSAGE, VBUCKS_WELL
 from filters.is_admin import IsAdmin
 import db_handler.requests_db as rq
 import filters.utils as ut
@@ -77,7 +77,7 @@ async def add_balance(callback: CallbackQuery, state: FSMContext):
 
 @AdminPanelRouter.message(AddBalance.wait_id)
 async def id_for_add(message: Message, state: FSMContext):
-    input = message.text.strip()  # Убираем лишние пробелы
+    input = message.text.strip()
 
     if input.isdigit() and await rq.is_user(int(input)):
         await state.set_state(AddBalance.wait_sum)
@@ -330,7 +330,7 @@ async def replace_list_image(callback: CallbackQuery, state: FSMContext):
     await state.set_state(ListReplace.wait_photo)
     await state.update_data(list_callback=list_callback)
     await callback.message.edit_media(
-        InputMediaPhoto(media=FSInputFile(f"image/other_img/{list_callback}List.png"), caption="Отправьте новое изображение:"),
+        InputMediaPhoto(media=FSInputFile(f"materials/other_img/{list_callback}List.png"), caption="Отправьте новое изображение:"),
         reply_markup=kb.inAdminPanel
     )
 
@@ -355,7 +355,7 @@ async def confirm_image_replacement(callback: CallbackQuery, state: FSMContext):
     await ut.download_image(image_file_id, "other", f"{list_callback}List")
 
     await callback.message.edit_media(
-        InputMediaPhoto(media=FSInputFile(f"image/other_img/{list_callback}List.png"), caption="✅ Изображение успешно заменено ✅"),
+        InputMediaPhoto(media=FSInputFile(f"materials/other_img/{list_callback}List.png"), caption="✅ Изображение успешно заменено ✅"),
         reply_markup=kb.inAdminPanel
     )
     await state.clear()
@@ -383,7 +383,8 @@ async def get_offers_pending(callback: CallbackQuery, state: FSMContext):
     if offer["product_callback"].startswith("VbucksPresent"):
         
         price = int(offer["product_callback"][len("VbucksPresent"):]) / 100 * VBUCKS_WELL
-        name = f"Вбаксы подарком {offer["product_callback"][len("VbucksPresent"):]}"
+        gift_amount = offer["product_callback"][len("VbucksPresent"):]
+        name = f"Вбаксы подарком {gift_amount}"
     else:
         products = await rq.get_products("callback", offer["product_callback"])
         product = products[0]
@@ -423,83 +424,54 @@ async def start_chat(callback: CallbackQuery, state: FSMContext):
 @AdminPanelRouter.message()
 async def forward_messages(message: Message):
     chat_session = await rq.get_chat_session(user_id=message.from_user.id)
+    if not chat_session:
+        return
 
-    # Обработка завершения заказа
-    if message.text == "✅ Завершить заказ":
-        if chat_session:
-            await rq.delete_order(chat_session)
-            await rq.update_offer_status(chat_session.order_number, "completed", chat_session.admin_id)
-            await bot.send_message(chat_session.admin_id, "✅ Заказ завершён! Чат закрыт.", reply_markup= kb.inAdminPanel)
-            await bot.send_message(chat_session.user_id, "✅ Ваш заказ выполнен! Чат закрыт.", reply_markup= kb.inMain)
+    is_admin = message.from_user.id == chat_session.admin_id
+
+    if is_admin and message.text == "✅ Завершить заказ":
+        await rq.delete_order(chat_session)
+        await rq.update_offer_status(chat_session.order_number, "completed", chat_session.admin_id)
+        await bot.send_message(chat_session.admin_id, "✅ Заказ завершён! Чат закрыт.", reply_markup=kb.inAdminPanel)
+        await bot.send_message(chat_session.user_id, "✅ Ваш заказ выполнен! Чат закрыт.", reply_markup=kb.inMain)
+    elif is_admin and message.text == "⏳ Отложить заказ!":
+        await rq.delete_order(chat_session)
+        await bot.send_message(chat_session.admin_id, "⏳ Заказ отложен! Чат сохранён, но заказ в ожидании.", reply_markup=kb.inMain)
+        await bot.send_message(chat_session.user_id, "⏳ Ваш заказ временно отложен. Когда будете готовы продолжить, откройте заказ в профиле.", reply_markup=kb.profile)
+    elif is_admin and message.text == "❌ Отменить заказ!":
+        offer = await rq.get_offer_data(chat_session.order_number)
+        await rq.delete_order(chat_session)
+        await rq.update_offer_status(chat_session.order_number, "failed", chat_session.admin_id)
+        await bot.send_message(chat_session.admin_id, "❌ Заказ отменён! Чат закрыт.", reply_markup=kb.inAdminPanel)
+
+        if offer and offer["product_callback"].startswith("VbucksPresent"):
+            refund_amount = int(offer["product_callback"][len("VbucksPresent"):]) / 100 * VBUCKS_WELL
         else:
-            await bot.send_message(message.from_user.id, "❌ Ошибка: Нет активного чата для завершения заказа.")
-
-    # Обработка отложения заказа
-    elif message.text == "⏳ Отложить заказ!":
-        if chat_session:
-            await rq.delete_order(chat_session)
-            await bot.send_message(chat_session.admin_id, "⏳ Заказ отложен! Чат сохранён, но заказ в ожидании.", reply_markup=kb.inMain)
-            await bot.send_message(chat_session.user_id, "<b>⏳ Ваш заказ временно отложен из-за долгого ожидания ответа.</b>\n\nКак только будете готовы продолжить, пожалуйста, перейдите в профиль и нажмите «Готов к выполнению».", reply_markup=kb.profile, parse_mode="HTML")
+            products = await rq.get_products("callback", offer["product_callback"]) if offer else []
+            refund_amount = products[0]["price"] if products else 0
+        if refund_amount:
+            await rq.add_balance(chat_session.user_id, refund_amount)
+            await bot.send_message(chat_session.user_id, "❌ Ваш заказ был отменён, деньги возвращены на баланс бота.", reply_markup=kb.inMain)
         else:
-            await bot.send_message(message.from_user.id, "❌ Ошибка: Нет активного чата для отложения заказа.")
-
-    # Обработка отмены заказа
-    elif message.text == "❌ Отменить заказ!":
-        if chat_session:
-            await rq.delete_order(chat_session)
-            await rq.update_offer_status(chat_session.order_number, "failed", chat_session.admin_id)
-            await bot.send_message(chat_session.admin_id, "❌ Заказ отменён! Чат закрыт.", reply_markup= kb.inAdminPanel)
-
-            offer = await rq.get_offer_data(chat_session.order_number)
-
-            products = await rq.get_products("callback", offer['product_callback'])
-            product = products[0]
-            await rq.add_balance(chat_session.user_id, product["price"])
-            await bot.send_message(chat_session.user_id, "❌ Ваш заказ был отменён, деньги были возвращены на ваш баланс в боте.\n\nЕсли у вас возникают какие-либо вопросы, пожалуйста, обратитесь в поддержку.", reply_markup= kb.inMain)
+            await bot.send_message(chat_session.user_id, "❌ Заказ отменён. По вопросу возврата обратитесь в поддержку.", reply_markup=kb.inMain)
+    elif is_admin and message.text == "☁️Приветствие":
+        await bot.send_message(chat_session.user_id, GREETING_MESSAGE)
+        await bot.send_message(chat_session.admin_id, GREETING_MESSAGE)
+    elif is_admin and message.text == "☁️Прощание + отзыв":
+        await bot.send_message(chat_session.user_id, FAREWELL_MESSAGE)
+        await bot.send_message(chat_session.admin_id, FAREWELL_MESSAGE)
+    elif message.from_user.id == chat_session.user_id:
+        if message.photo:
+            await bot.send_photo(chat_session.admin_id, message.photo[-1].file_id, caption=f"🛍 Покупатель:\n{message.caption or ''}</b>", reply_markup=rkb.offer, parse_mode="HTML")
+        elif message.sticker:
+            await bot.send_sticker(chat_session.admin_id, message.sticker.file_id)
         else:
-            await bot.send_message(message.from_user.id, "❌ Ошибка: Нет активного чата для отмены заказа.")
-    
-    #Обработка шаблонов для администратора
-    elif message.text == "☁️Приветствие" and chat_session.admin_id == message.from_user.id:
-        if chat_session:
-            if message.from_user.id == chat_session.admin_id:
-                await bot.send_message(chat_session.user_id, f"<b>🧑‍💻 Администратор:</b>\n\n{GREETING_MESSAGE}", parse_mode="HTML")
-                await bot.send_message(chat_session.admin_id, f"{GREETING_MESSAGE}", parse_mode="HTML")
-    
-    elif message.text == "☁️Код с почты (логин)" and chat_session.admin_id == message.from_user.id:
-        if chat_session:
-            if message.from_user.id == chat_session.admin_id:
-                await bot.send_message(chat_session.user_id, f"<b>🧑‍💻 Администратор:</b>\n\n{EMAIL_CODE_LOGIN}", parse_mode="HTML")
-                await bot.send_message(chat_session.admin_id, f"{EMAIL_CODE_LOGIN}", parse_mode="HTML")
-
-    elif message.text == "☁️Код с почты (смена региона)" and chat_session.admin_id == message.from_user.id:
-        if chat_session:
-            if message.from_user.id == chat_session.admin_id:
-                await bot.send_message(chat_session.user_id, f"<b>🧑‍💻 Администратор:</b>\n\n{EMAIL_CODE_REGION_CHANGE}", parse_mode="HTML")
-                await bot.send_message(chat_session.admin_id, f"{EMAIL_CODE_REGION_CHANGE}", parse_mode="HTML")
-    
-    elif message.text == "☁️Прощание + отзыв" and chat_session.admin_id == message.from_user.id:
-        if chat_session:
-            if message.from_user.id == chat_session.admin_id:
-                await bot.send_message(chat_session.user_id, f"<b>🧑‍💻 Администратор:</b>\n\n{FAREWELL_MESSAGE}", parse_mode="HTML")
-                await bot.send_message(chat_session.admin_id, f"{FAREWELL_MESSAGE}", parse_mode="HTML")
-
-    # Перессылка сообщений
-    else:
-        if chat_session:
-            if message.from_user.id == chat_session.user_id:
-                if message.photo:
-                    await bot.send_photo(chat_session.admin_id, message.photo[-1].file_id, caption=f"🛍 Покупатель:\n{message.caption or ''}</b>", reply_markup=rkb.offer, parse_mode="HTML")
-                elif message.sticker:
-                    await bot.send_sticker(chat_session.admin_id, message.sticker.file_id)
-                else:
-                    await bot.send_message(chat_session.admin_id, f"<b>🛍 Покупатель {message.from_user.first_name}:</b>\n\n{message.text}", reply_markup=rkb.offer, parse_mode="HTML")
-
-            elif message.from_user.id == chat_session.admin_id:
-                if message.photo:
-                    await bot.send_photo(chat_session.user_id, message.photo[-1].file_id, caption=f"<b>🧑‍💻 Администратор:</b>\n{message.caption or ''}")
-                elif message.sticker:
-                    await bot.send_sticker(chat_session.user_id, message.sticker.file_id)
-                else:
-                    await bot.send_message(chat_session.user_id, f"<b>🧑‍💻 Администратор:</b>\n\n{message.text}", parse_mode="HTML")
+            await bot.send_message(chat_session.admin_id, f"<b>🛍 Покупатель {message.from_user.first_name}:</b>\n\n{message.text}", reply_markup=rkb.offer, parse_mode="HTML")
+    elif is_admin:
+        if message.photo:
+            await bot.send_photo(chat_session.user_id, message.photo[-1].file_id, caption=f"<b>🧑‍💻 Администратор:</b>\n{message.caption or ''}")
+        elif message.sticker:
+            await bot.send_sticker(chat_session.user_id, message.sticker.file_id)
+        else:
+            await bot.send_message(chat_session.user_id, f"<b>🧑‍💻 Администратор:</b>\n\n{message.text}", parse_mode="HTML")
 

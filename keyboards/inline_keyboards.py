@@ -4,19 +4,14 @@ from config import ChannelID
 import db_handler.requests_db as rq
 
 """Основные клавиатуры"""
-main = InlineKeyboardMarkup(inline_keyboard=[
+main_rows = [
     [
-          InlineKeyboardButton(text="🛒 Магазин", callback_data="shop"), 
-          InlineKeyboardButton(text="👤 Профиль", callback_data="profile")
+        InlineKeyboardButton(text="🛒 Магазин", callback_data="shop"),
+        InlineKeyboardButton(text="👤 Профиль", callback_data="profile"),
     ],
-    [
-          InlineKeyboardButton(text="🧑‍💻 Поддержка", callback_data="contacts"),
-            InlineKeyboardButton(text="💬 Отзывы", url="https://t.me/fortbucks_reviews")
-    ],
-    [
-          InlineKeyboardButton(text="✅ Гарантии", url="https://telegra.ph/Garantii-01-06-5")
-    ]
-])
+    [InlineKeyboardButton(text="🧑‍💻 Поддержка", callback_data="contacts")],
+]
+main = InlineKeyboardMarkup(inline_keyboard=main_rows)
 
 inMain = InlineKeyboardMarkup(inline_keyboard=[
     [
@@ -44,16 +39,8 @@ notSubscribed = InlineKeyboardMarkup(
 ])
 
 contacts = InlineKeyboardMarkup(inline_keyboard=[
-    [
-          InlineKeyboardButton(text="📢 Телеграм канал", url="https://t.me/Fortbucks_shop")
-    ],
-    [
-          InlineKeyboardButton(text="👤 Администратор №1", url="https://t.me/fortbucks_support"), 
-          InlineKeyboardButton(text="👤 Администратор №2", url="https://t.me/FortBucksSupport")
-    ],
-    [
-          InlineKeyboardButton(text= "🔙 Назад", callback_data= "back")
-    ]
+    [InlineKeyboardButton(text="📢 Телеграм канал", url=f"https://t.me/{ChannelID.lstrip('@')}")],
+    [InlineKeyboardButton(text="🔙 Назад", callback_data="back")],
 ])
 
 async def create_profile_keyboard(user_id):
@@ -81,17 +68,14 @@ async def UserOffersBuilderKeyboards(user_id):
     return keyboard.adjust(1).as_markup()
 
 
-payment_methods =  InlineKeyboardMarkup(inline_keyboard=[
-    [
-          InlineKeyboardButton(text="💸 СПБ", callback_data="Paypalych_balance")
-    ],
-    [
-          InlineKeyboardButton(text="💸 Переводом на карту", callback_data="transfer_to_card")
-    ],
-    [
-          InlineKeyboardButton(text= "🔙 Назад", callback_data= "back")
-    ]
-])
+def create_payment_methods(payment_url: str | None, has_card_transfer: bool):
+    rows = []
+    if payment_url:
+        rows.append([InlineKeyboardButton(text="💸 СБП / карта", url=payment_url)])
+    if has_card_transfer:
+        rows.append([InlineKeyboardButton(text="💸 Переводом на карту", callback_data="transfer_to_card")])
+    rows.append([InlineKeyboardButton(text="🔙 Назад", callback_data="back")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 paymentDone = InlineKeyboardMarkup(inline_keyboard=[
     [
@@ -312,12 +296,3 @@ async def OffersBuilderKeyboards(list, callback_back, callback_buttons, adjust=1
         ))
     keyboard.add(InlineKeyboardButton(text="🔙 Назад", callback_data=callback_back))
     return keyboard.adjust(adjust).as_markup()
-
-
-
-# async def BuilderButton(button_name, callback_buttons):
-#     keyboard = InlineKeyboardBuilder()
-#     keyboard.add(InlineKeyboardButton(text=button_name, callback_data=f"{}"))
-
-#     keyboard.add(InlineKeyboardButton(text="🔙 Назад", callback_data=callback_back))
-#     return keyboard.adjust(adjust).as_markup()
