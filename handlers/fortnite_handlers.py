@@ -11,10 +11,6 @@ from datetime import datetime
 
 FortRouter = Router()
 
-logoPath = "img/logo.png"
-tbank = "img/t-bank.jpg"
-
-
 class PurchaseFSM(StatesGroup):
     select_product = State()
     confirm_purchase = State()
@@ -27,7 +23,7 @@ class VbucksPresent(StatesGroup):
 async def fortnite(callback: CallbackQuery):
     await callback.answer()
     await callback.message.edit_media(
-        InputMediaPhoto(media=FSInputFile("img/products.png"), caption="Выберите категорию товара"),
+        InputMediaPhoto(media=FSInputFile(products), caption="Выберите категорию товара"),
         reply_markup=kb.shopFortnite
     )
 
@@ -94,7 +90,7 @@ async def vbucks_or_bundles(callback: CallbackQuery):
     prodList = await rq.get_products("category", category)
     columns = 2 if category == "vbucks" else 1
     await callback.message.edit_media(
-        InputMediaPhoto(media=FSInputFile(f"image/other_img/{category}List.png"), caption="Выберите тип товара"),
+        InputMediaPhoto(media=FSInputFile(f"materials/other_img/{category}List.png"), caption="Выберите тип товара"),
         reply_markup=await kb.BulderKeyboards(prodList, "fortnite", "prodcallback", columns)
     )
 
