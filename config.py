@@ -1,20 +1,55 @@
 import os
-from aiogram import Bot 
+
+from aiogram import Bot
 from dotenv import load_dotenv
-from middlewares.main_middlewares import SubscriptionMiddleware 
 
-logoPath = "img/logo.png"
-adm = "img/adminLogo.png"
-profile = "img/profile.png"
-balance = "img/balance.png"
-support = "img/support.png"
-ChannelID = "@Fortbucks_shop"
-vbucks_present = "image/other_img/vbucks_present.jpg"
+from middlewares.main_middlewares import SubscriptionMiddleware
 
-payment = [{'card': "0000 0000 0000 0000", 'card_name': 'Артем В.', 'bank': 'Райффайзен'},
-           {'card': "0000 0000 0000 0000", 'card_name': 'Артем В.', 'bank': 'Т-банк'}]
+load_dotenv()
+
+def required_env(name: str) -> str:
+    value = os.getenv(name)
+    if not value or not value.strip():
+        raise RuntimeError(f"Не задана переменная окружения {name}")
+    return value.strip()
+
+BOT_TOKEN = required_env("TOKEN")
+POSTGRESQL_URL = required_env("POSTGRESQL_URL")
+PAYPALYCH_API_KEY = os.getenv("PAYPALYCH_API_KEY", "").strip()
+PAYPALYCH_SHOP_ID = os.getenv("PAYPALYCH_SHOP_ID", "").strip()
+PAYPALYCH_SIGNATURE_TOKEN = os.getenv("PAYPALYCH_SIGNATURE_TOKEN", "").strip() or PAYPALYCH_API_KEY
+
+try:
+    ADMIN_IDS = {
+        int(admin_id.strip())
+        for admin_id in os.getenv("ADMIN_IDS", "").split(",")
+        if admin_id.strip()
+    }
+except ValueError as error:
+    raise RuntimeError("ADMIN_IDS должен содержать Telegram ID через запятую") from error
+
+bot = Bot(token=BOT_TOKEN)
+
+
+logoPath = "materials/other_img/logo.png"
+adm = "materials/other_img/adminLogo.png"
+profile = "materials/other_img/profile.png"
+balance = "materials/other_img/balance.png"
+support = "materials/other_img/support.png"
+products = "materials/other_img/products.png"
+ChannelID = required_env("CHANNEL_ID")
+vbucks_present = "materials/other_img/vbucks_present.jpg"
 
 VBUCKS_WELL = 55
+
+card_number = os.getenv("CARD_NUMBER", "").strip()
+card_name = os.getenv("CARD_NAME", "").strip()
+card_bank = os.getenv("CARD_BANK", "").strip()
+payment = (
+    [{"card": card_number, "card_name": card_name, "bank": card_bank}]
+    if card_number and card_name and card_bank
+    else []
+)
 
 GREETING_MESSAGE = (
     "Здравствуйте!\n\n"
@@ -23,22 +58,10 @@ GREETING_MESSAGE = (
     "Ожидаем вашего ответа. Заранее спасибо!"
 )
 
-EMAIL_CODE_LOGIN = "📩 Отправьте код с почты, пожалуйста"
-
-EMAIL_CODE_REGION_CHANGE = "Спасибо! И ещё один, пожалуйста (нужен для смены региона)"
-
 FAREWELL_MESSAGE = (
     "Готово, заказ выполнен, из аккаунта вышли)\n\n"
     "Спасибо, что выбрали нас!\n"
-    "Приятной игры!\n\n"
-    "<b>Очень просим</b> оставить отзыв с картинкой в <a href='https://t.me/fortbucks_reviews'>@fortbucks_reviews</a>, "
-    "Начислим <b>25 бонусных рублей</b> на баланс профиля в боте!"
+    "Приятной игры!"
 )
-
-load_dotenv()
-BOT_TOKEN = os.getenv('TOKEN')
-bot = Bot(token=BOT_TOKEN)
-load_dotenv()
-POSTGRESQL_URL = os.getenv('POSTGRESQL_URL')
 
 subscription_middleware = SubscriptionMiddleware(bot, ChannelID)

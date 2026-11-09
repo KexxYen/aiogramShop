@@ -1,4 +1,4 @@
-from sqlalchemy import Integer, Text, Numeric, TIMESTAMP, func, String, BigInteger, ForeignKey, Enum, Boolean
+from sqlalchemy import Integer, Text, Numeric, TIMESTAMP, func, String, BigInteger, ForeignKey, Enum, Boolean, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.ext.asyncio import AsyncAttrs, async_sessionmaker, create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
@@ -21,7 +21,6 @@ async_session = sessionmaker(
 STATUS_ENUM = Enum("pending", "completed", "failed", name="status_enum")
 REWARD_TYPE_ENUM = Enum("balance", "product", "custom_reward", name="reward_type_enum")
 
-# Базовый класс
 class Base(AsyncAttrs, DeclarativeBase):
     pass
 
@@ -64,6 +63,7 @@ class Payment(Base):
     amount: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
     recipient_bank: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(STATUS_ENUM, nullable=False)
+    provider_bill_id: Mapped[str | None] = mapped_column(String(128), nullable=True, unique=True, index=True)
     created_at: Mapped[str] = mapped_column(TIMESTAMP, server_default=func.now(), nullable=False)
     updated_at: Mapped[str] = mapped_column(TIMESTAMP, server_default=func.now(), onupdate=func.now(), nullable=False)
 
@@ -151,7 +151,7 @@ class UserBan(Base):
     tg_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.tg_id"), nullable=False, unique=True, index=True)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     banned_at: Mapped[str] = mapped_column(TIMESTAMP, server_default=func.now(), nullable=False)
-    expires_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=True)  # Если None - бессрочный бан
+    expires_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=True)
 
     user = relationship("User", back_populates="bans", foreign_keys=[tg_id])
 
@@ -160,3 +160,10 @@ class UserBan(Base):
 async def create_tables():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.execute(text(
+            "ALTER TABLE payments ADD COLUMN IF NOT EXISTS provider_bill_id VARCHAR(128)"
+        ))
+        await conn.execute(text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS ix_payments_provider_bill_id "
+            "ON payments (provider_bill_id)"
+        ))

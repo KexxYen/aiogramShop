@@ -1,5 +1,11 @@
-import sys
+import hashlib
+import hmac
+import logging
 import os
+import sys
+import uuid
+from decimal import Decimal, InvalidOperation
+
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from aiogram import F, Router
 from aiogram.filters import CommandStart, Command
@@ -15,15 +21,14 @@ import config as cfg
 import db_handler.requests_db as rq
 import random
 import httpx
-from fastapi import FastAPI, Request, Form
-
-PAYPALYCH_API_KEY = "REDACTED_PROVIDER_KEY"
-SHOP_ID = "REDACTED"
+from fastapi import FastAPI, Form, HTTPException
+from filters.is_admin import IsAdmin
 
 ProfileRouter = Router()
 
 class Balance(StatesGroup):
     wait_sum = State()
+    payment_method = State()
     payment_done = State()
     wait_receipt = State()
 
@@ -94,40 +99,74 @@ async def profile(callback: CallbackQuery, state: FSMContext):
     
 @ProfileRouter.message(Balance.wait_sum)
 async def profile(message: Message, state: FSMContext):
-    amount = message.text
-
-    user_id = message.from_user.id
-
-    payment = await create_payment(user_id, amount)
-
-    if amount.isdigit() and 10 <= int(amount) < 20000 :
-        await state.update_data(amount=amount)
-        
-        payment_methods =  InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="💸 СБП", url=payment["payment_url"])],
-            [InlineKeyboardButton(text="💸 Переводом на карту", callback_data="transfer_to_card")],
-            [InlineKeyboardButton(text= "🔙 Назад", callback_data= "back")]         
-            ])
-
-        await message.answer_photo(photo=FSInputFile(cfg.balance), caption=f"Счет на {amount} рублей создан, выберите удобный вам способ оплаты!", reply_markup=payment_methods)
-    
-    else:
+    amount_text = (message.text or "").strip()
+    if not amount_text.isascii() or not amount_text.isdigit():
         await message.answer(
             text="<b>❗Сообщение должно содержать только положительные цифры и сумма должна быть от 10₽ до 20 000₽❗</b>",
-            reply_markup=kb.inMain, parse_mode= "HTML"
+            reply_markup=kb.inMain,
+            parse_mode="HTML",
         )
+        return
+
+    amount = int(amount_text)
+    if not 10 <= amount < 20000:
+        await message.answer(
+            text="<b>❗Сообщение должно содержать только положительные цифры и сумма должна быть от 10₽ до 20 000₽❗</b>",
+            reply_markup=kb.inMain,
+            parse_mode="HTML",
+        )
+        return
+
+    payment = await create_payment(message.from_user.id, amount)
+    if payment is not None:
+        try:
+            await rq.add_payment(
+                tg_id=message.from_user.id,
+                amount=Decimal(amount),
+                recipient_bank="PayPalych",
+                provider_bill_id=payment["bill_id"],
+            )
+        except Exception:
+            logging.exception("Не удалось сохранить счет PayPalych")
+            payment = None
+
+    if payment is None and not cfg.payment:
+        await message.answer(
+            "Не удалось создать счёт. Попробуйте ещё раз позже.",
+            reply_markup=kb.inMain,
+        )
+        await state.clear()
+        return
+
+    await state.update_data(amount=amount)
+    await state.set_state(Balance.payment_method)
+    payment_methods = kb.create_payment_methods(
+        payment["payment_url"] if payment else None,
+        has_card_transfer=bool(cfg.payment),
+    )
+    await message.answer_photo(
+        photo=FSInputFile(cfg.balance),
+        caption=(
+            f"Счёт на {amount} рублей создан. Выберите способ оплаты."
+            if payment
+            else "Оплата через СБП временно недоступна. Выберите перевод на карту."
+        ),
+        reply_markup=payment_methods,
+    )
 
 
-# 📌 Функция для создания платежа
-async def create_payment(user_id, amount):
+async def create_payment(user_id: int, amount: int):
+    if not cfg.PAYPALYCH_API_KEY or not cfg.PAYPALYCH_SHOP_ID:
+        return None
+
     url = "https://pal24.pro/api/v1/bill/create"
-    headers = {"Authorization": f"Bearer {PAYPALYCH_API_KEY}"}
+    headers = {"Authorization": f"Bearer {cfg.PAYPALYCH_API_KEY}"}
     data = {
         "amount": amount,
-        "order_id": f"order_{user_id}_{amount}",  # Уникальный ID заказа
+        "order_id": f"fortbucks_{uuid.uuid4().hex}",
         "description": f"Пополнение баланса для {user_id}",
         "type": "normal",
-        "shop_id": SHOP_ID,
+        "shop_id": cfg.PAYPALYCH_SHOP_ID,
         "currency_in": "RUB",
         "custom": f"{str(user_id)}_{amount}",
         "payer_pays_commission": 1,
@@ -135,17 +174,20 @@ async def create_payment(user_id, amount):
         "ttl": 300
     }
 
-    async with httpx.AsyncClient() as client:
-        response = await client.post(url, headers=headers, data=data)
-        result = response.json()
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            response = await client.post(url, headers=headers, data=data)
+            response.raise_for_status()
+            result = response.json()
+    except (httpx.HTTPError, ValueError):
+        logging.exception("Не удалось создать счёт PayPalych")
+        return None
 
-    print(f"🔍 Ответ от API Paypalych: {result}")
-
-    if result.get("success") == "true":
-        return {
-            "bill_id": result.get("bill_id"),
-            "payment_url": result.get("link_page_url", result.get("link_url"))
-        }
+    if isinstance(result, dict) and str(result.get("success")).lower() == "true":
+        bill_id = result.get("bill_id")
+        payment_url = result.get("link_page_url") or result.get("link_url")
+        if bill_id and payment_url:
+            return {"bill_id": str(bill_id), "payment_url": payment_url}
     return None  # Ошибка
 
 app = FastAPI()
@@ -155,21 +197,59 @@ async def postback_handler(
     Status: str = Form(...),      # Статус платежа (SUCCESS / FAIL)
     InvId: str = Form(...),       # ID заказа
     OutSum: str = Form(...),      # Сумма платежа
-    custom: str = Form(...),      # ID пользователя (мы передавали в custom)
+    SignatureValue: str = Form(...),
 ):
-    if Status == "SUCCESS":
-        user_id, suma = custom.split("_")
-        await rq.add_balance(int(user_id), str(suma))
-        await rq.add_payment(user_id, suma, f"Paypalych-{InvId}", "completed")
-        await cfg.bot.send_message(chat_id=int(user_id), text=f"✅ Ваш баланс пополнен на {suma}₽!", reply_markup=kb.inMain)
+    signature_source = f"{OutSum}:{InvId}:{cfg.PAYPALYCH_SIGNATURE_TOKEN}"
+    expected_signature = hashlib.md5(signature_source.encode("utf-8")).hexdigest().upper()
+    if not hmac.compare_digest(SignatureValue.strip().upper(), expected_signature):
+        raise HTTPException(status_code=403, detail="Invalid payment signature")
+
+    try:
+        amount = Decimal(OutSum)
+    except InvalidOperation as error:
+        raise HTTPException(status_code=400, detail="Invalid payment amount") from error
+    if not amount.is_finite() or amount <= 0:
+        raise HTTPException(status_code=400, detail="Invalid payment amount")
+
+    status = Status.upper()
+    if status in {"FAIL", "CANCELLED"}:
+        result = await rq.fail_paypalych_payment(InvId)
+        if result == "not_found":
+            raise HTTPException(status_code=404, detail="Payment invoice not found")
+        return {"message": "Payment not successful"}
+    if status not in {"SUCCESS", "OVERPAID"}:
+        return {"message": "Payment status ignored"}
+
+    result, user_id = await rq.complete_paypalych_payment(InvId, amount)
+    if result == "not_found":
+        raise HTTPException(status_code=404, detail="Payment invoice not found")
+    if result == "amount_mismatch":
+        raise HTTPException(status_code=409, detail="Payment amount does not match")
+    if result == "user_not_found":
+        raise HTTPException(status_code=500, detail="Payment user not found")
+    if result == "already_completed":
         return {"message": "OK"}
-    
-    return {"message": "Payment Failed"}
+    if result != "completed":
+        raise HTTPException(status_code=409, detail="Payment is not pending")
+
+    await cfg.bot.send_message(
+        chat_id=user_id,
+        text=f"✅ Ваш баланс пополнен на {amount}₽!",
+        reply_markup=kb.inMain,
+    )
+    return {"message": "OK"}
 
 @ProfileRouter.callback_query(F.data == "transfer_to_card")
 async def transfer_to_card(callback: CallbackQuery, state: FSMContext):
+    if not cfg.payment:
+        await callback.answer("Перевод на карту временно недоступен.", show_alert=True)
+        return
+
     data = await state.get_data()
     amount = data.get("amount")
+    if amount is None:
+        await callback.answer("Сначала укажите сумму пополнения.", show_alert=True)
+        return
     card = random.choice(cfg.payment)
 
     await state.update_data(sum=amount, bank=card['bank'])
@@ -227,7 +307,11 @@ async def profile(message: Message, state: FSMContext):
     bank = data.get('bank')
     user_username = message.from_user.username or 'Не указан'
     admins = await rq.get_adminsIDS()
-    payment_id = await rq.add_payment(tg_id=int(user_id), amount=float(amount), recipient_bank=bank)
+    payment_id = await rq.add_payment(
+        tg_id=int(user_id),
+        amount=Decimal(str(amount)),
+        recipient_bank=bank,
+    )
 
     await message.answer(
         text=(
@@ -242,8 +326,8 @@ async def profile(message: Message, state: FSMContext):
     for admin in admins:
         print(admin)
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="Перевод пришел", callback_data=f"confirm_payment:{user_id}:{amount}:{payment_id}")],
-            [InlineKeyboardButton(text="Перевод не пришел", callback_data=f"reject_payment:{user_id}:{amount}:{payment_id}")]
+            [InlineKeyboardButton(text="Перевод пришел", callback_data=f"confirm_payment:{payment_id}")],
+            [InlineKeyboardButton(text="Перевод не пришел", callback_data=f"reject_payment:{payment_id}")]
         ])
 
         sent_message = await message.bot.send_document(
@@ -261,15 +345,17 @@ async def profile(message: Message, state: FSMContext):
     await state.clear()
 
 
-@ProfileRouter.callback_query(F.data.startswith("confirm_payment"))
+@ProfileRouter.callback_query(F.data.startswith("confirm_payment:"), IsAdmin())
 async def confirm_payment(callback: CallbackQuery):
-    _, user_id, amount, paymemt_id = callback.data.split(':')
-    user_id = int(user_id)
-    amount = int(amount)
-    paymemt_id = int(paymemt_id)
-    if await rq.get_payment_status(paymemt_id) == "pending":
-        await rq.update_payment_status(paymemt_id, "completed")
-        await rq.add_balance(user_id, amount)
+    await callback.answer()
+    try:
+        payment_id = int(callback.data.split(":", 1)[1])
+    except (AttributeError, ValueError):
+        await callback.message.answer("Не удалось прочитать номер платежа.")
+        return
+
+    status, user_id, amount = await rq.complete_manual_payment(payment_id)
+    if status == "completed":
         balance = await rq.get_balance(user_id)
         await callback.bot.send_message(
             chat_id=user_id,
@@ -280,26 +366,22 @@ async def confirm_payment(callback: CallbackQuery):
 
             ), reply_markup=kb.inMain,parse_mode="HTML"
         )
-        await callback.bot.send_message(chat_id=callback.from_user.id, text="✅ Оплата подтверждена, пользователь уведомлен.",reply_markup=kb.inMain)
-        await callback.answer()
-        return
+        await callback.message.answer("✅ Оплата подтверждена, пользователь уведомлен.")
     else:
-        status = await rq.get_payment_status(paymemt_id)
-        await callback.bot.send_message(chat_id=callback.from_user.id, text=f"Статус заказа: {status}, он больше не требудет подтверждений",reply_markup=kb.inMain)
-        await callback.answer()
+        await callback.message.answer(f"Платеж не подтверждён. Текущий статус: {status}.")
 
 
-@ProfileRouter.callback_query(F.data.startswith("reject_payment"))
+@ProfileRouter.callback_query(F.data.startswith("reject_payment:"), IsAdmin())
 async def reject_payment(callback: CallbackQuery):
     await callback.answer()
-    _, user_id, amount, paymemt_id = callback.data.split(':')
-    user_id = int(user_id)
-    amount = int(amount)
-    paymemt_id = int(paymemt_id)
-    if await rq.get_payment_status(paymemt_id) == "pending":
-        await rq.update_payment_status(paymemt_id, "confirmed")
-        await callback.answer()
-        await rq.update_payment_status(paymemt_id, "failed")
+    try:
+        payment_id = int(callback.data.split(":", 1)[1])
+    except (AttributeError, ValueError):
+        await callback.message.answer("Не удалось прочитать номер платежа.")
+        return
+
+    status, user_id, amount = await rq.reject_manual_payment(payment_id)
+    if status == "failed":
         await callback.bot.send_message(
             chat_id=user_id,
             text=(
@@ -307,9 +389,6 @@ async def reject_payment(callback: CallbackQuery):
                 "Пожалуйста, напишите в поддержу."
             ), reply_markup=kb.inMain
         )
-        await callback.bot.send_message(chat_id=callback.from_user.id, text=" ❌ Отказ оформлен, пользователь уведомлен.", reply_markup=kb.inMain)
-        return
+        await callback.message.answer("❌ Запрос отклонён.")
     else:
-        await callback.answer()
-        status = await rq.get_payment_status(paymemt_id)
-        await callback.bot.send_message(chat_id=callback.from_user.id, text=f"Статус заказа: {status}, он больше не требудет подтверждений",reply_markup=kb.inMain)
+        await callback.message.answer(f"Запрос не отклонён. Текущий статус: {status}.")

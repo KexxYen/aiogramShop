@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from pytz import timezone
 import uuid
 from decimal import Decimal
+from config import ADMIN_IDS
 
 """Пользователи табличка users"""
 async def add_user(tgId, tgUsername):
@@ -116,10 +117,13 @@ async def get_new_users():
 
 """администраторы табличка admin"""
 async def get_adminsIDS():
+    if not ADMIN_IDS:
+        return []
+
     adminList = []
     async with async_session() as session:
 
-        result = await session.execute(select(Admin))
+        result = await session.execute(select(Admin).where(Admin.tg_id.in_(ADMIN_IDS)))
         admins = result.scalars().all() 
 
         for admin in admins:
@@ -198,13 +202,20 @@ async def get_products(argument, option):
 
 
 """Пополнения табличка payments"""
-async def add_payment(tg_id: int, amount: float, recipient_bank: str,  status: str = "pending"):
+async def add_payment(
+    tg_id: int,
+    amount: float | Decimal,
+    recipient_bank: str,
+    status: str = "pending",
+    provider_bill_id: str | None = None,
+):
     async with async_session() as session:
         new_payment = Payment(
             tg_id=tg_id,
-            amount=amount,
+            amount=Decimal(str(amount)),
             recipient_bank=recipient_bank,
-            status=status
+            status=status,
+            provider_bill_id=provider_bill_id,
         )
 
         session.add(new_payment)
@@ -212,6 +223,102 @@ async def add_payment(tg_id: int, amount: float, recipient_bank: str,  status: s
         await session.refresh(new_payment)
 
         return new_payment.id
+
+
+async def ensure_admins(admin_ids: set[int]):
+    if not admin_ids:
+        return
+
+    async with async_session() as session:
+        async with session.begin():
+            existing_ids = set(await session.scalars(
+                select(Admin.tg_id).where(Admin.tg_id.in_(admin_ids))
+            ))
+            session.add_all(
+                Admin(tg_id=admin_id, role="admin")
+                for admin_id in admin_ids - existing_ids
+            )
+
+
+async def complete_paypalych_payment(provider_bill_id: str, amount: Decimal):
+    async with async_session() as session:
+        async with session.begin():
+            payment = await session.scalar(
+                select(Payment)
+                .where(Payment.provider_bill_id == provider_bill_id)
+                .with_for_update()
+            )
+            if payment is None:
+                return "not_found", None
+            if payment.status == "completed":
+                return "already_completed", payment.tg_id
+            if payment.status != "pending":
+                return "not_pending", payment.tg_id
+            if Decimal(payment.amount) != amount:
+                return "amount_mismatch", payment.tg_id
+
+            user = await session.scalar(
+                select(User).where(User.tg_id == payment.tg_id).with_for_update()
+            )
+            if user is None:
+                return "user_not_found", payment.tg_id
+
+            payment.status = "completed"
+            user.balance = Decimal(user.balance) + amount
+            return "completed", user.tg_id
+
+
+async def fail_paypalych_payment(provider_bill_id: str):
+    async with async_session() as session:
+        async with session.begin():
+            payment = await session.scalar(
+                select(Payment)
+                .where(Payment.provider_bill_id == provider_bill_id)
+                .with_for_update()
+            )
+            if payment is None:
+                return "not_found"
+            if payment.status == "pending":
+                payment.status = "failed"
+                return "failed"
+            return payment.status
+
+
+async def complete_manual_payment(payment_id: int):
+    async with async_session() as session:
+        async with session.begin():
+            payment = await session.scalar(
+                select(Payment).where(Payment.id == payment_id).with_for_update()
+            )
+            if payment is None:
+                return "not_found", None, None
+            if payment.status != "pending":
+                return payment.status, payment.tg_id, Decimal(payment.amount)
+
+            user = await session.scalar(
+                select(User).where(User.tg_id == payment.tg_id).with_for_update()
+            )
+            if user is None:
+                return "user_not_found", payment.tg_id, Decimal(payment.amount)
+
+            payment.status = "completed"
+            user.balance = Decimal(user.balance) + Decimal(payment.amount)
+            return "completed", payment.tg_id, Decimal(payment.amount)
+
+
+async def reject_manual_payment(payment_id: int):
+    async with async_session() as session:
+        async with session.begin():
+            payment = await session.scalar(
+                select(Payment).where(Payment.id == payment_id).with_for_update()
+            )
+            if payment is None:
+                return "not_found", None, None
+            if payment.status != "pending":
+                return payment.status, payment.tg_id, Decimal(payment.amount)
+
+            payment.status = "failed"
+            return "failed", payment.tg_id, Decimal(payment.amount)
 
 
 async def update_payment_status(payment_id, new_status):
@@ -238,7 +345,6 @@ async def get_payment_status(payment_id):
 
 
 
-# from sqlalchemy import func
 
 """Заказы табличка offers"""
 async def add_offer(user_id, product_callback, order_number, status="pending"):

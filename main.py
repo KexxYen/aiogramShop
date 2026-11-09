@@ -6,7 +6,8 @@ from handlers.fortnite_handlers import FortRouter
 from handlers.adminPanel_handlers import AdminPanelRouter
 from handlers.profilePayment_handlers import ProfileRouter
 from db_handler.models import create_tables
-from config import subscription_middleware, bot
+from db_handler.requests_db import ensure_admins
+from config import ADMIN_IDS, subscription_middleware, bot
 
 
 dp = Dispatcher()
@@ -14,6 +15,7 @@ dp = Dispatcher()
 async def main():
     """Запуск бота"""
     await create_tables()
+    await ensure_admins(ADMIN_IDS)
 
     dp.message.middleware(subscription_middleware)
     dp.callback_query.middleware(subscription_middleware)
@@ -34,5 +36,4 @@ if __name__ == "__main__":
         print("Бот и API запущены!")
         asyncio.run(main())
     except KeyboardInterrupt:
-
         print("Выключаем...")
