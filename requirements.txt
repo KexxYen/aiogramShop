@@ -1,0 +1,9 @@
+aiogram==3.17.0
+asyncpg
+fastapi
+httpx
+python-dotenv
+python-multipart
+pytz
+SQLAlchemy==2.0.36
+uvicorn[standard]

@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fortbucks}
+      POSTGRES_USER: ${POSTGRES_USER:-fortbucks}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fortbucks-local}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fortbucks} -d ${POSTGRES_DB:-fortbucks}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  bot:
+    build: .
+    image: fortbucks-shop:local
+    env_file: .env
+    environment:
+      POSTGRESQL_URL: postgresql+asyncpg://${POSTGRES_USER:-fortbucks}:${POSTGRES_PASSWORD:-fortbucks-local}@db:5432/${POSTGRES_DB:-fortbucks}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - materials_data:/app/materials
+    restart: unless-stopped
+
+  postback:
+    image: fortbucks-shop:local
+    env_file: .env
+    environment:
+      POSTGRESQL_URL: postgresql+asyncpg://${POSTGRES_USER:-fortbucks}:${POSTGRES_PASSWORD:-fortbucks-local}@db:5432/${POSTGRES_DB:-fortbucks}
+    command: ["python", "-m", "handlers.postback"]
+    ports:
+      - "${POSTBACK_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      bot:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  materials_data:
